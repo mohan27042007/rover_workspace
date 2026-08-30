@@ -1,0 +1,44 @@
+# ROS2 build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+.env.local
+*.so
+
+# Node
+node_modules/
+dist/
+.env.local
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ROS2 specific
+*.pyc
+colcon-*
+.ros/
+
+# ML env
+ml_env_312/
+
+# Ignore embedded .git folders
+laptop_ws/.git/
+rover_ws/.git/
+teleop_ws/.git/
+Practice builds/**/.git/
+ml_env_312/
+Practice builds/
