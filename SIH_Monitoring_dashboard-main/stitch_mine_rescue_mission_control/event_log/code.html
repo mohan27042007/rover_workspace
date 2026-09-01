@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EVENT LOG - OP-0142</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&amp;family=Lora:wght@400;500;700&amp;family=Jetbrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f1f4f0", tertiary: "#5b0002", "primary-fixed-dim": "#bfc2ff", "on-tertiary-fixed-variant": "#910809", primary: "#030097", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb4aa", "on-surface": "#181c1a", "on-secondary-fixed": "#1a1c1b", "on-primary-fixed": "#02006e", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "on-secondary-container": "#636563", "outline-variant": "#c6c5d7", "surface-container-highest": "#e0e3df", "on-error": "#ffffff", "on-tertiary-container": "#ff897a", "tertiary-container": "#850004", "error-container": "#ffdad6", "on-secondary": "#ffffff", "surface-variant": "#e0e3df", "on-tertiary-fixed": "#410001", "on-primary-container": "#9da3ff", "inverse-on-surface": "#eff2ed", "surface-bright": "#f7faf6", "on-primary-fixed-variant": "#272bc6", "surface-dim": "#d8dbd7", "secondary-container": "#e2e3e0", "on-secondary-fixed-variant": "#454745", "on-surface-variant": "#454555", "surface-tint": "#4349dd", "surface-container-high": "#e6e9e5", "inverse-primary": "#bfc2ff", "secondary-fixed": "#e2e3e0", "primary-container": "#1c1fbf", "tertiary-fixed": "#ffdad5", surface: "#f7faf6", "primary-fixed": "#e0e0ff", "on-primary": "#ffffff", "on-background": "#181c1a", error: "#ba1a1a", outline: "#767686", "secondary-fixed-dim": "#c6c7c4", secondary: "#5d5f5d", background: "#f7faf6", "inverse-surface": "#2d312f", "surface-container": "#ecefea"}, borderRadius: {DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem"}, spacing: {"grid-columns": "12", gutter: "8px", "panel-padding": "12px", unit: "4px", "section-margin": "16px"}, fontFamily: {"label-caps": ["Space Mono"], "label-standard": ["Space Mono"], "telemetry-sm": ["JetBrains Mono"], "body-reading": ["Lora"], "telemetry-lg": ["JetBrains Mono"], "telemetry-md": ["JetBrains Mono"], headline: ["Fraunces"], display: ["Fraunces"], body: ["Lora"], label: ["Jetbrains Mono"], "body-small": ["Lora"], "display-lg": ["Fraunces"], "display-hero": ["Fraunces"], "display-md": ["Fraunces"]}, fontSize: {"label-caps": ["11px", {lineHeight: "16px", letterSpacing: "0.06em", fontWeight: "700"}], "label-standard": ["12px", {lineHeight: "16px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-sm": ["12px", {lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "400"}], "body-reading": ["15px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-lg": ["32px", {lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "500"}], "telemetry-md": ["16px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "500"}], "body-small": ["13px", {lineHeight: "18px", letterSpacing: "0em", fontWeight: "400"}], "display-lg": ["28px", {lineHeight: "34px", letterSpacing: "-0.01em", fontWeight: "500"}], label: ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500"}], "display-hero": ["56px", {lineHeight: "56px", letterSpacing: "-0.01em", fontWeight: "500"}], "display-md": ["20px", {lineHeight: "26px", letterSpacing: "0em", fontWeight: "500"}]}}}};</script>
+<style>
+        body { font-family: 'Hanken Grotesk', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined.fill {
+            font-variation-settings: 'FILL' 1;
+        }
+        
+        /* Custom Scrollbar for high-density tables */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0e15; /* surface-container-lowest */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b494c; /* outline-variant */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #849396; /* outline */
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface flex h-screen w-full overflow-hidden antialiased selection:bg-primary-container selection:text-on-primary-container">
+<!-- SideNavBar (JSON Component) -->
+<nav class="bg-surface-dim dark:bg-surface-dim docked left-0 h-full w-64 border-r border-outline-variant flat no shadows fixed left-0 top-12 bottom-0 flex flex-col z-40">
+<!-- Header -->
+<div class="p-section-margin flex items-center gap-gutter border-b border-outline-variant">
+<div class="w-10 h-10 rounded bg-surface-container-highest flex items-center justify-center border border-outline-variant">
+<span class="material-symbols-outlined text-primary-fixed-dim">account_circle</span>
+</div>
+<div>
+<h1 class="font-telemetry-md text-telemetry-md text-primary">OP-0142</h1>
+<p class="font-label-caps text-label-caps text-on-surface-variant uppercase">Sector 7G Rescue</p>
+</div>
+</div>
+<!-- Scrollable Tabs -->
+<div class="flex-1 overflow-y-auto py-gutter flex flex-col gap-unit">
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-standard text-label-standard">Mission Control</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">assignment</span>
+<span class="font-label-standard text-label-standard">Mission</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">map</span>
+<span class="font-label-standard text-label-standard">Map</span>
+</a>
+<!-- ACTIVE NAV ITEM -->
+<a class="flex items-center gap-panel-padding px-section-margin py-2 bg-surface-container-highest text-primary-fixed-dim border-l-4 border-primary-fixed-dim transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+<span class="font-label-standard text-label-standard">Event Log</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">forum</span>
+<span class="font-label-standard text-label-standard">Communication</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">warning</span>
+<span class="font-label-standard text-label-standard">Alerts</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">memory</span>
+<span class="font-label-standard text-label-standard">Diagnostics</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span class="font-label-standard text-label-standard">Architecture</span>
+</a>
+<a class="flex items-center gap-panel-padding px-section-margin py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-standard text-label-standard">Settings</span>
+</a>
+</div>
+<!-- Footer / CTA -->
+<div class="p-section-margin flex flex-col gap-gutter border-t border-outline-variant">
+<button class="w-full bg-error text-on-error font-label-caps text-label-caps uppercase py-2 px-4 rounded border-2 border-error-container hover:bg-error-container hover:text-error transition-colors active:scale-95 duration-75 flex items-center justify-center gap-unit">
+<span class="material-symbols-outlined fill text-lg">dangerous</span>
+                EMERGENCY OVERRIDE
+            </button>
+<div class="flex flex-col gap-unit mt-2">
+<a class="flex items-center gap-panel-padding px-2 py-1 text-on-surface-variant hover:text-on-surface text-label-caps font-label-caps" href="#">
+<span class="material-symbols-outlined text-sm">monitor_heart</span>
+                    System Health
+                </a>
+<a class="flex items-center gap-panel-padding px-2 py-1 text-on-surface-variant hover:text-on-surface text-label-caps font-label-caps" href="#">
+<span class="material-symbols-outlined text-sm">help</span>
+                    Support
+                </a>
+</div>
+</div>
+</nav>
+<!-- Main Content Area Wrapper -->
+<div class="flex-1 flex flex-col ml-64 h-full relative">
+<!-- TopAppBar (JSON Component) -->
+<header class="bg-surface-container-low dark:bg-surface-container-low docked full-width top-0 border-b border-outline-variant flat no shadows flex justify-between items-center w-full px-gutter h-12 z-50 absolute">
+<!-- Brand -->
+<div class="flex items-center gap-section-margin pl-2">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-primary-fixed-dim">HITL-AAMR</span>
+</div>
+<!-- Navigation Links -->
+<div class="flex items-center h-full gap-section-margin">
+<a class="h-full flex items-center text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Control</a>
+<a class="h-full flex items-center text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Map</a>
+<!-- ACTIVE NAV ITEM -->
+<a class="h-full flex items-center text-primary-fixed-dim border-b-2 border-primary-fixed-dim pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Log</a>
+<a class="h-full flex items-center text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Comms</a>
+<a class="h-full flex items-center text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Alerts</a>
+<a class="h-full flex items-center text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2" href="#">Settings</a>
+</div>
+<!-- Trailing Actions -->
+<div class="flex items-center gap-gutter pr-2">
+<div class="flex items-center gap-unit text-on-surface-variant mr-4">
+<span class="material-symbols-outlined text-lg">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-lg">battery_charging_full</span>
+<span class="material-symbols-outlined text-lg">timer</span>
+</div>
+<div class="font-telemetry-sm text-telemetry-sm text-on-surface-variant px-2 py-1 bg-surface-container-lowest border border-outline-variant rounded">ROVER 01</div>
+<button class="bg-error font-telemetry-md text-telemetry-md text-on-error font-bold px-4 py-1 rounded border-2 border-[#FF1744] hover:bg-error-container transition-colors">
+                    E-STOP
+                </button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 mt-12 p-section-margin overflow-hidden flex flex-col gap-section-margin bg-background">
+<!-- Header Section -->
+<div class="flex justify-between items-end">
+<div>
+<h2 class="font-telemetry-lg text-telemetry-lg text-on-surface uppercase tracking-wider">System Event Log</h2>
+<p class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">Real-time chronological telemetry and status events.</p>
+</div>
+<!-- Filters (Segmented Controls) -->
+<div class="flex bg-surface-container-lowest border border-outline-variant rounded p-1">
+<button class="px-4 py-1 font-label-caps text-label-caps uppercase text-primary-fixed-dim border-b-2 border-primary-fixed-dim">All</button>
+<button class="px-4 py-1 font-label-caps text-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors border-b-2 border-transparent">Critical</button>
+<button class="px-4 py-1 font-label-caps text-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors border-b-2 border-transparent">Caution</button>
+<button class="px-4 py-1 font-label-caps text-label-caps uppercase text-on-surface-variant hover:text-on-surface transition-colors border-b-2 border-transparent">Info</button>
+</div>
+</div>
+<!-- Data Panel (Level 1) -->
+<div class="flex-1 flex flex-col bg-surface-container border border-outline-variant rounded overflow-hidden">
+<!-- Table Header -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 bg-surface-container-high border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant uppercase tracking-widest sticky top-0 z-10">
+<div class="col-span-2 text-right">Time (UTC)</div>
+<div class="col-span-2">Severity</div>
+<div class="col-span-4">Event Description</div>
+<div class="col-span-2 text-right">Rover ID</div>
+<div class="col-span-2">Source Node</div>
+</div>
+<!-- Table Body (Scrollable) -->
+<div class="flex-1 overflow-y-auto font-telemetry-sm text-telemetry-sm text-on-surface">
+<!-- Row 1: Info -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 border-b border-surface-container-highest hover:bg-surface-container-high transition-colors items-center">
+<div class="col-span-2 text-right text-on-surface-variant">10:42:15.032</div>
+<div class="col-span-2 flex items-center">
+<span class="inline-block px-2 py-0.5 border border-primary-fixed-dim text-primary-fixed-dim rounded-sm font-label-caps text-[10px] uppercase tracking-wide">Info</span>
+</div>
+<div class="col-span-4 truncate">WP-03 reached successfully.</div>
+<div class="col-span-2 text-right text-primary">ROVER 01</div>
+<div class="col-span-2 text-on-surface-variant">NAV-SYS</div>
+</div>
+<!-- Row 2: Caution -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 border-b border-surface-container-highest hover:bg-surface-container-high transition-colors items-center bg-[#281900]/20"> <!-- Subtle amber tint -->
+<div class="col-span-2 text-right text-on-surface-variant">10:45:02.118</div>
+<div class="col-span-2 flex items-center">
+<span class="inline-block px-2 py-0.5 border border-secondary-fixed-dim text-secondary-fixed-dim rounded-sm font-label-caps text-[10px] uppercase tracking-wide">Caution</span>
+</div>
+<div class="col-span-4 truncate">CH4 levels rising (4.2%)</div>
+<div class="col-span-2 text-right text-primary">ROVER 01</div>
+<div class="col-span-2 text-on-surface-variant">SENS-ENV</div>
+</div>
+<!-- Row 3: Critical -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 border-b border-surface-container-highest hover:bg-surface-container-high transition-colors items-center bg-error-container/20"> <!-- Subtle red tint -->
+<div class="col-span-2 text-right text-on-surface-variant">10:47:30.991</div>
+<div class="col-span-2 flex items-center">
+<span class="inline-block px-2 py-0.5 border border-error text-error rounded-sm font-label-caps text-[10px] uppercase tracking-wide flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] fill">warning</span>
+                                Critical
+                            </span>
+</div>
+<div class="col-span-4 truncate font-bold text-error">Victim detected - Confidence 98%</div>
+<div class="col-span-2 text-right text-primary">ROVER 01</div>
+<div class="col-span-2 text-on-surface-variant">SENS-OPT</div>
+</div>
+<!-- Row 4: Info -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 border-b border-surface-container-highest hover:bg-surface-container-high transition-colors items-center">
+<div class="col-span-2 text-right text-on-surface-variant">10:48:12.004</div>
+<div class="col-span-2 flex items-center">
+<span class="inline-block px-2 py-0.5 border border-primary-fixed-dim text-primary-fixed-dim rounded-sm font-label-caps text-[10px] uppercase tracking-wide">Info</span>
+</div>
+<div class="col-span-4 truncate">Halt command received.</div>
+<div class="col-span-2 text-right text-on-surface-variant">BASE</div>
+<div class="col-span-2 text-on-surface-variant">COMMS-TX</div>
+</div>
+<!-- Row 5: Info -->
+<div class="grid grid-cols-12 gap-gutter px-panel-padding py-2 border-b border-surface-container-highest hover:bg-surface-container-high transition-colors items-center">
+<div class="col-span-2 text-right text-on-surface-variant">10:48:13.550</div>
+<div class="col-span-2 flex items-center">
+<span class="inline-block px-2 py-0.5 border border-primary-fixed-dim text-primary-fixed-dim rounded-sm font-label-caps text-[10px] uppercase tracking-wide">Info</span>
+</div>
+<div class="col-span-4 truncate">Rover halted. Awaiting commands.</div>
+<div class="col-span-2 text-right text-primary">ROVER 01</div>
+<div class="col-span-2 text-on-surface-variant">DRIVE-CTRL</div>
+</div>
+</div>
+<!-- Table Footer / Pagination placeholder -->
+<div class="bg-surface-container-lowest p-2 border-t border-outline-variant flex justify-between items-center text-on-surface-variant font-telemetry-sm text-telemetry-sm">
+<span>Showing 1-5 of 1,204 events</span>
+<div class="flex gap-2">
+<button class="px-2 py-1 hover:bg-surface-container rounded transition-colors disabled:opacity-50" disabled="">&lt; Prev</button>
+<button class="px-2 py-1 hover:bg-surface-container rounded transition-colors text-primary-fixed-dim">Next &gt;</button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

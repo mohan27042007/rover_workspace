@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Mission Management - HITL-AAMR</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&amp;family=Lora:wght@400;500;700&amp;family=Jetbrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f1f4f0", tertiary: "#5b0002", "primary-fixed-dim": "#bfc2ff", "on-tertiary-fixed-variant": "#910809", primary: "#030097", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb4aa", "on-surface": "#181c1a", "on-secondary-fixed": "#1a1c1b", "on-primary-fixed": "#02006e", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "on-secondary-container": "#636563", "outline-variant": "#c6c5d7", "surface-container-highest": "#e0e3df", "on-error": "#ffffff", "on-tertiary-container": "#ff897a", "tertiary-container": "#850004", "error-container": "#ffdad6", "on-secondary": "#ffffff", "surface-variant": "#e0e3df", "on-tertiary-fixed": "#410001", "on-primary-container": "#9da3ff", "inverse-on-surface": "#eff2ed", "surface-bright": "#f7faf6", "on-primary-fixed-variant": "#272bc6", "surface-dim": "#d8dbd7", "secondary-container": "#e2e3e0", "on-secondary-fixed-variant": "#454745", "on-surface-variant": "#454555", "surface-tint": "#4349dd", "surface-container-high": "#e6e9e5", "inverse-primary": "#bfc2ff", "secondary-fixed": "#e2e3e0", "primary-container": "#1c1fbf", "tertiary-fixed": "#ffdad5", surface: "#f7faf6", "primary-fixed": "#e0e0ff", "on-primary": "#ffffff", "on-background": "#181c1a", error: "#ba1a1a", outline: "#767686", "secondary-fixed-dim": "#c6c7c4", secondary: "#5d5f5d", background: "#f7faf6", "inverse-surface": "#2d312f", "surface-container": "#ecefea"}, borderRadius: {DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem"}, spacing: {"grid-columns": "12", gutter: "8px", "panel-padding": "12px", unit: "4px", "section-margin": "16px"}, fontFamily: {"label-caps": ["Space Mono"], "label-standard": ["Space Mono"], "telemetry-sm": ["JetBrains Mono"], "body-reading": ["Lora"], "telemetry-lg": ["JetBrains Mono"], "telemetry-md": ["JetBrains Mono"], headline: ["Fraunces"], display: ["Fraunces"], body: ["Lora"], label: ["Jetbrains Mono"], "body-small": ["Lora"], "display-lg": ["Fraunces"], "display-hero": ["Fraunces"], "display-md": ["Fraunces"]}, fontSize: {"label-caps": ["11px", {lineHeight: "16px", letterSpacing: "0.06em", fontWeight: "700"}], "label-standard": ["12px", {lineHeight: "16px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-sm": ["12px", {lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "400"}], "body-reading": ["15px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-lg": ["32px", {lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "500"}], "telemetry-md": ["16px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "500"}], "body-small": ["13px", {lineHeight: "18px", letterSpacing: "0em", fontWeight: "400"}], "display-lg": ["28px", {lineHeight: "34px", letterSpacing: "-0.01em", fontWeight: "500"}], label: ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500"}], "display-hero": ["56px", {lineHeight: "56px", letterSpacing: "-0.01em", fontWeight: "500"}], "display-md": ["20px", {lineHeight: "26px", letterSpacing: "0em", fontWeight: "500"}]}}}};</script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Custom scrollbar for technical feel */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #10131a; }
+        ::-webkit-scrollbar-thumb { background: #3b494c; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #849396; }
+    </style>
+</head>
+<body class="bg-background text-on-background h-screen flex flex-col font-body-reading text-body-reading overflow-hidden select-none">
+<!-- TopAppBar -->
+<header class="flex justify-between items-center w-full px-gutter h-12 z-50 bg-surface-container-low border-b border-outline-variant shrink-0">
+<div class="flex items-center gap-6 h-full">
+<div class="font-telemetry-lg text-telemetry-lg font-bold text-primary-fixed-dim">HITL-AAMR</div>
+<nav class="hidden md:flex h-full items-end gap-6">
+<!-- 'Control' is conceptually active for Mission Management if top-level -->
+<a class="text-primary-fixed-dim border-b-2 border-primary-fixed-dim pb-1 font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Control</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Map</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Log</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Comms</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Alerts</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard pb-1 hover:bg-surface-container-highest transition-colors active:scale-95 duration-75" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[18px]">battery_charging_full</span>
+<span class="material-symbols-outlined text-[18px]">timer</span>
+</div>
+<div class="font-telemetry-sm text-telemetry-sm text-on-surface border border-outline-variant px-2 py-1 bg-surface-container-highest rounded-DEFAULT">
+                ROVER 01
+            </div>
+<button class="bg-error-container text-on-error-container border border-error font-telemetry-md text-telemetry-md font-bold px-4 py-1 rounded-DEFAULT hover:bg-error hover:text-on-error transition-colors flex items-center gap-2 active:scale-95">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">warning</span>
+                E-STOP
+            </button>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden relative">
+<!-- SideNavBar -->
+<nav class="hidden md:flex flex-col w-64 bg-surface-dim border-r border-outline-variant z-40 h-full shrink-0 transition-all duration-150 ease-in-out">
+<div class="p-4 border-b border-outline-variant flex flex-col gap-1">
+<div class="font-telemetry-md text-telemetry-md text-primary">OP-0142</div>
+<div class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">Sector 7G Rescue</div>
+</div>
+<div class="flex-1 overflow-y-auto py-2">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+                    Mission Control
+                </a>
+<!-- Active State -->
+<a class="flex items-center gap-3 px-4 py-3 bg-surface-container-highest text-primary-fixed-dim border-l-4 border-primary-fixed-dim font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">assignment</span>
+                    Mission
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">map</span>
+                    Map
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+                    Event Log
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">forum</span>
+                    Communication
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">warning</span>
+                    Alerts
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">memory</span>
+                    Diagnostics
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+                    Architecture
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">settings</span>
+                    Settings
+                </a>
+</div>
+<div class="mt-auto border-t border-outline-variant py-2">
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">monitor_heart</span>
+                    System Health
+                </a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-standard text-label-standard" href="#">
+<span class="material-symbols-outlined">help</span>
+                    Support
+                </a>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="flex-1 bg-background p-section-margin overflow-y-auto flex flex-col gap-gutter">
+<!-- Context Header -->
+<div class="flex items-end justify-between border-b border-outline-variant pb-2 mb-2">
+<div>
+<h1 class="font-telemetry-lg text-telemetry-lg text-primary uppercase">Mission Management</h1>
+<div class="font-telemetry-sm text-telemetry-sm text-on-surface-variant mt-1 flex items-center gap-2">
+<span class="inline-block w-2 h-2 rounded-full bg-primary-container shadow-[0_0_8px_rgba(0,229,255,0.6)]"></span>
+                        LIVE TELEMETRY FEED
+                    </div>
+</div>
+</div>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
+<!-- SUMMARY PANEL -->
+<div class="md:col-span-8 bg-surface-container-low border border-outline-variant rounded-DEFAULT flex flex-col">
+<div class="px-panel-padding py-2 border-b border-outline-variant flex items-center gap-2 bg-surface-container-highest">
+<span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">analytics</span>
+<h2 class="font-label-caps text-label-caps text-primary-fixed-dim tracking-widest uppercase">Mission Summary</h2>
+</div>
+<div class="p-panel-padding grid grid-cols-2 md:grid-cols-4 gap-gutter flex-1">
+<!-- Stat Block -->
+<div class="bg-surface-container-lowest border border-outline-variant p-2 rounded-DEFAULT flex flex-col justify-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">STATUS</span>
+<span class="font-telemetry-md text-telemetry-md text-primary-container">Mission Active</span>
+</div>
+<!-- Stat Block -->
+<div class="bg-surface-container-lowest border border-outline-variant p-2 rounded-DEFAULT flex flex-col justify-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">ELAPSED TIME (T+)</span>
+<span class="font-telemetry-md text-telemetry-md text-on-surface">04:22:15</span>
+</div>
+<!-- Stat Block -->
+<div class="bg-surface-container-lowest border border-outline-variant p-2 rounded-DEFAULT flex flex-col justify-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">ASSET</span>
+<span class="font-telemetry-md text-telemetry-md text-secondary-fixed">Rover 01</span>
+</div>
+<!-- Stat Block -->
+<div class="bg-surface-container-lowest border border-outline-variant p-2 rounded-DEFAULT flex flex-col justify-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">OP MODE / TASK</span>
+<div class="font-telemetry-sm text-telemetry-sm text-on-surface flex flex-col">
+<span>Autonomous</span>
+<span class="text-on-surface-variant">'Exploration'</span>
+</div>
+</div>
+</div>
+</div>
+<!-- CONTROLS PANEL -->
+<div class="md:col-span-4 bg-surface-container-low border border-outline-variant rounded-DEFAULT flex flex-col">
+<div class="px-panel-padding py-2 border-b border-outline-variant flex items-center gap-2 bg-surface-container-highest">
+<span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">gamepad</span>
+<h2 class="font-label-caps text-label-caps text-primary-fixed-dim tracking-widest uppercase">Command override</h2>
+</div>
+<div class="p-panel-padding flex flex-col gap-2 flex-1 justify-center">
+<button class="w-full bg-primary-fixed-variant text-on-primary-fixed-variant border border-primary-container font-telemetry-md text-telemetry-md py-2 rounded-DEFAULT hover:bg-primary-container hover:text-on-primary-container transition-colors active:scale-[0.98] flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">play_arrow</span>
+                            RESUME
+                        </button>
+<button class="w-full bg-surface-container-lowest text-secondary-container border border-secondary-container font-telemetry-md text-telemetry-md py-2 rounded-DEFAULT hover:bg-secondary-container hover:text-on-secondary-container transition-colors active:scale-[0.98] flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">pause</span>
+                            HOLD POSITION
+                        </button>
+<button class="w-full bg-surface-container-lowest text-on-surface border border-outline-variant font-telemetry-md text-telemetry-md py-2 rounded-DEFAULT hover:bg-surface-container-highest transition-colors active:scale-[0.98] flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">home</span>
+                            RETURN TO BASE
+                        </button>
+</div>
+</div>
+<!-- WAYPOINT TABLE PANEL -->
+<div class="md:col-span-12 bg-surface-container-low border border-outline-variant rounded-DEFAULT flex flex-col mt-2 overflow-hidden">
+<div class="px-panel-padding py-2 border-b border-outline-variant flex items-center justify-between bg-surface-container-highest">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">route</span>
+<h2 class="font-label-caps text-label-caps text-primary-fixed-dim tracking-widest uppercase">Waypoint Sequence</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">4 WAYPOINTS LOADED</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest border-b border-outline-variant">
+<th class="py-2 px-4 font-label-caps text-label-caps text-on-surface-variant w-24">WP ID</th>
+<th class="py-2 px-4 font-label-caps text-label-caps text-on-surface-variant">STATUS</th>
+<th class="py-2 px-4 font-label-caps text-label-caps text-on-surface-variant text-right">DIST (m)</th>
+<th class="py-2 px-4 font-label-caps text-label-caps text-on-surface-variant text-right">RISK LEVEL</th>
+</tr>
+</thead>
+<tbody class="font-telemetry-sm text-telemetry-sm">
+<!-- Row 1 -->
+<tr class="border-b border-outline-variant/50 hover:bg-surface-container-high transition-colors">
+<td class="py-3 px-4 text-on-surface font-bold">WP-01</td>
+<td class="py-3 px-4">
+<div class="inline-flex items-center gap-1.5 text-primary-container border border-primary-container/30 bg-primary-container/10 px-2 py-0.5 rounded-sm">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                                            Reached
+                                        </div>
+</td>
+<td class="py-3 px-4 text-right text-on-surface-variant">120.0</td>
+<td class="py-3 px-4 text-right text-primary-container">Low</td>
+</tr>
+<!-- Row 2 (Active) -->
+<tr class="border-b border-outline-variant/50 bg-surface-container-highest relative">
+<td class="py-3 px-4 text-primary-fixed-dim font-bold flex items-center gap-2">
+<span class="absolute left-0 top-0 bottom-0 w-1 bg-primary-fixed-dim"></span>
+                                        WP-02
+                                    </td>
+<td class="py-3 px-4">
+<div class="inline-flex items-center gap-1.5 text-secondary-container border border-secondary-container/50 bg-secondary-container/10 px-2 py-0.5 rounded-sm animate-pulse">
+<span class="material-symbols-outlined text-[14px]">my_location</span>
+                                            Active
+                                        </div>
+</td>
+<td class="py-3 px-4 text-right text-on-surface font-bold">45.2</td>
+<td class="py-3 px-4 text-right text-secondary-container font-bold flex justify-end items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+                                        Caution
+                                    </td>
+</tr>
+<!-- Row 3 -->
+<tr class="border-b border-outline-variant/50 hover:bg-surface-container-high transition-colors text-on-surface-variant">
+<td class="py-3 px-4">WP-03</td>
+<td class="py-3 px-4">
+<div class="inline-flex items-center gap-1.5 text-on-surface-variant border border-outline-variant px-2 py-0.5 rounded-sm">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                                            Pending
+                                        </div>
+</td>
+<td class="py-3 px-4 text-right">210.5</td>
+<td class="py-3 px-4 text-right">Low</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-high transition-colors text-on-surface-variant">
+<td class="py-3 px-4">WP-04</td>
+<td class="py-3 px-4">
+<div class="inline-flex items-center gap-1.5 text-on-surface-variant border border-outline-variant px-2 py-0.5 rounded-sm">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                                            Pending
+                                        </div>
+</td>
+<td class="py-3 px-4 text-right">500.0</td>
+<td class="py-3 px-4 text-right text-secondary-container">Caution</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- DECORATIVE / MAP CONTEXT PANEL (to satisfy image requirements with high-end tech aesthetic) -->
+<div class="md:col-span-12 h-64 border border-outline-variant rounded-DEFAULT overflow-hidden relative group mt-2">
+<div class="w-full h-full bg-cover bg-center absolute inset-0 opacity-40 grayscale group-hover:grayscale-0 group-hover:opacity-60 transition-all duration-500" data-alt="A high-contrast, minimalist digital terrain map display in dark mode. The map shows topographic contour lines in muted cyan on a deep black background. Small glowing geometric markers indicate waypoints. The lighting is harsh and technical, mimicking a specialized industrial monitor. The aesthetic is strictly engineering minimalism, highly data-dense, and utilitarian without any decorative illustrations." data-location="Mars Jezero Crater" style="background-image: url('https://www.gstatic.com/labs-code/stitch/stitch-placeholder-300x300.svg')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
+<!-- Overlay UI on Map -->
+<div class="absolute bottom-4 left-4 flex gap-4">
+<div class="bg-surface-container-lowest/80 backdrop-blur-sm border border-outline-variant p-2 rounded-DEFAULT flex flex-col">
+<span class="font-label-caps text-label-caps text-on-surface-variant">LAT/LON</span>
+<span class="font-telemetry-sm text-telemetry-sm text-primary-fixed-dim">18.38 N, 77.58 E</span>
+</div>
+<div class="bg-surface-container-lowest/80 backdrop-blur-sm border border-outline-variant p-2 rounded-DEFAULT flex flex-col">
+<span class="font-label-caps text-label-caps text-on-surface-variant">SIGNAL</span>
+<span class="font-telemetry-sm text-telemetry-sm text-primary-fixed-dim">98% STABLE</span>
+</div>
+</div>
+<div class="absolute top-4 right-4 bg-surface-container-lowest/80 backdrop-blur-sm border border-outline-variant p-1 px-2 rounded-DEFAULT flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span>
+<span class="font-telemetry-sm text-telemetry-sm text-error uppercase">Recording</span>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

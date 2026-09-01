@@ -1,0 +1,79 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&family=Lora:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Mono:wght@400;700&family=Hanken+Grotesk:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg: 226 232 240;         /* #F8FAFC */
+    --color-surface: 255 255 255;    /* #FFFFFF */
+    --color-border: 148 163 184;     /* #E2E8F0 */
+    --color-text: 15 23 42;          /* #0F172A */
+    --color-muted: 71 85 105;      /* #64748B */
+  }
+
+  .dark {
+    --color-bg: 11 14 20;            /* #0B0E14 */
+    --color-surface: 19 24 35;       /* #131823 */
+    --color-border: 42 52 65;        /* #2A3441 */
+    --color-text: 226 232 240;       /* #E2E8F0 */
+    --color-muted: 71 85 105;      /* #64748B */
+  }
+}
+
+body {
+  background-color: rgb(var(--color-bg));
+  color: rgb(var(--color-text));
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-outlined.fill {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--color-bg));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-border));
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-muted));
+}
+
+/* Utility classes for components */
+@layer components {
+  .panel {
+    @apply bg-theme-surface border border-theme-border p-4 rounded-lg shadow-sm dark:shadow-lg transition-colors duration-300;
+  }
+  .inset-panel {
+    @apply bg-theme-bg border border-theme-border rounded-md overflow-hidden relative transition-colors duration-300;
+  }
+  .e-stop-btn {
+    @apply bg-status-error/10 text-status-error font-bold px-6 py-2 rounded border border-status-error hover:bg-status-error hover:text-white transition-all duration-200 uppercase tracking-widest shadow-[0_0_10px_rgba(239,68,68,0.2)] hover:shadow-[0_0_15px_rgba(239,68,68,0.5)];
+  }
+  .nav-link {
+    @apply flex items-center gap-3 px-4 py-3 text-theme-muted hover:text-theme-text hover:bg-theme-border/50 transition-colors rounded-md;
+  }
+  .nav-link.active {
+    @apply text-brand-blue bg-brand-blue/10 border-l-4 border-brand-blue;
+  }
+}

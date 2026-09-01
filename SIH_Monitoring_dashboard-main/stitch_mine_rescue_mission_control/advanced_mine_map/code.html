@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Advanced Mine Map - HITL-AAMR</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&amp;family=Lora:wght@400;500;700&amp;family=Jetbrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f1f4f0", tertiary: "#5b0002", "primary-fixed-dim": "#bfc2ff", "on-tertiary-fixed-variant": "#910809", primary: "#030097", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb4aa", "on-surface": "#181c1a", "on-secondary-fixed": "#1a1c1b", "on-primary-fixed": "#02006e", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "on-secondary-container": "#636563", "outline-variant": "#c6c5d7", "surface-container-highest": "#e0e3df", "on-error": "#ffffff", "on-tertiary-container": "#ff897a", "tertiary-container": "#850004", "error-container": "#ffdad6", "on-secondary": "#ffffff", "surface-variant": "#e0e3df", "on-tertiary-fixed": "#410001", "on-primary-container": "#9da3ff", "inverse-on-surface": "#eff2ed", "surface-bright": "#f7faf6", "on-primary-fixed-variant": "#272bc6", "surface-dim": "#d8dbd7", "secondary-container": "#e2e3e0", "on-secondary-fixed-variant": "#454745", "on-surface-variant": "#454555", "surface-tint": "#4349dd", "surface-container-high": "#e6e9e5", "inverse-primary": "#bfc2ff", "secondary-fixed": "#e2e3e0", "primary-container": "#1c1fbf", "tertiary-fixed": "#ffdad5", surface: "#f7faf6", "primary-fixed": "#e0e0ff", "on-primary": "#ffffff", "on-background": "#181c1a", error: "#ba1a1a", outline: "#767686", "secondary-fixed-dim": "#c6c7c4", secondary: "#5d5f5d", background: "#f7faf6", "inverse-surface": "#2d312f", "surface-container": "#ecefea"}, borderRadius: {DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem"}, spacing: {"grid-columns": "12", gutter: "8px", "panel-padding": "12px", unit: "4px", "section-margin": "16px"}, fontFamily: {"label-caps": ["Space Mono"], "label-standard": ["Space Mono"], "telemetry-sm": ["JetBrains Mono"], "body-reading": ["Lora"], "telemetry-lg": ["JetBrains Mono"], "telemetry-md": ["JetBrains Mono"], headline: ["Fraunces"], display: ["Fraunces"], body: ["Lora"], label: ["Jetbrains Mono"], "body-small": ["Lora"], "display-lg": ["Fraunces"], "display-hero": ["Fraunces"], "display-md": ["Fraunces"]}, fontSize: {"label-caps": ["11px", {lineHeight: "16px", letterSpacing: "0.06em", fontWeight: "700"}], "label-standard": ["12px", {lineHeight: "16px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-sm": ["12px", {lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "400"}], "body-reading": ["15px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-lg": ["32px", {lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "500"}], "telemetry-md": ["16px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "500"}], "body-small": ["13px", {lineHeight: "18px", letterSpacing: "0em", fontWeight: "400"}], "display-lg": ["28px", {lineHeight: "34px", letterSpacing: "-0.01em", fontWeight: "500"}], label: ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500"}], "display-hero": ["56px", {lineHeight: "56px", letterSpacing: "-0.01em", fontWeight: "500"}], "display-md": ["20px", {lineHeight: "26px", letterSpacing: "0em", fontWeight: "500"}]}}}};</script>
+<style>
+        body { background-color: #0F1115; color: #e0e2ec; }
+        .panel { background-color: #1A1D24; border: 1px solid #2D323C; }
+        .recessed { background-color: #0A0C0E; border: 1px solid #2D323C; }
+        .active-glow { border-color: #00E5FF; box-shadow: inset 0 0 8px rgba(0, 229, 255, 0.2); }
+        .grid-bg {
+            background-image: 
+                linear-gradient(to right, rgba(45, 50, 60, 0.3) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(45, 50, 60, 0.3) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col font-body-reading text-body-reading bg-background">
+<!-- TopAppBar -->
+<header class="bg-surface-container-low border-b border-outline-variant flex justify-between items-center w-full px-gutter h-12 z-50">
+<div class="flex items-center gap-4">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-primary-fixed-dim">HITL-AAMR</span>
+<nav class="hidden md:flex gap-4 ml-8">
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1 rounded" href="#">Control</a>
+<a class="text-primary-fixed-dim border-b-2 border-primary-fixed-dim pb-1 font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1" href="#">Map</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1 rounded" href="#">Log</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1 rounded" href="#">Comms</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1 rounded" href="#">Alerts</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors px-2 py-1 rounded" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex gap-2">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="signal_cellular_alt">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-primary-fixed-dim" data-icon="battery_charging_full">battery_charging_full</span>
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="timer">timer</span>
+</div>
+<span class="text-on-surface-variant font-telemetry-md text-telemetry-md">ROVER 01</span>
+<button class="bg-error-container border-2 border-[#FF1744] text-on-error-container font-bold px-4 py-1 rounded-DEFAULT hover:bg-error transition-colors">E-STOP</button>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden relative">
+<!-- SideNav (Mobile hidden, mapped to Top Nav on Web conceptually, but keeping structural left space for layout if needed, though Top Nav handles main nav here. Let's use a SideNav for Map specific controls as requested by prompt "expanded map view with layer toggles") -->
+<!-- Main Map Area -->
+<main class="flex-1 relative bg-surface-lowest grid-bg">
+<div class="absolute inset-0 bg-cover bg-center opacity-70" data-alt="A highly detailed top-down view of a dark, complex underground mine occupancy grid map. The environment is depicted through strict engineering minimalism, featuring high-contrast glowing cyan lines against a pitch-black background #0A0C0E. Technical grid overlays, precise waypoints marked with stark white geometric symbols, and hazard zones indicated by severe red and amber technical crosshatching. The overall aesthetic is serious, industrial, and meant for a high-stakes control room display, entirely devoid of organic elements or standard street map features." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCs-4538wBxbyRlIjJsnQLkjnfICPiuZNfMLZ68WA4T7qfODviewAeIPng7PK5E4wIXZnEe42bBuHA1TtuVCrWKMxDcuFlYWB2rTSbigqv-QvVwdboPvcByZXhHhD91bgx2dN6NV1MG4s7HCf8Pl3bECQkBehpMYgn-YEjLhFAR6XOI-gECYLoc3H6OXnVOwEasAHm8T0_VHZZXQ0NyCdhuR2MId8t1w7xcWtsNaJBvIeHOiXdbrhjtVQ')"></div>
+<!-- Map Overlay Controls -->
+<div class="absolute top-4 left-4 flex gap-2">
+<div class="panel rounded-DEFAULT p-1 flex bg-surface-container-low">
+<button class="px-3 py-1 text-primary-fixed-dim border-b-2 border-primary-fixed-dim font-label-caps text-label-caps">2D</button>
+<button class="px-3 py-1 text-on-surface-variant font-label-caps text-label-caps">3D</button>
+</div>
+</div>
+<div class="absolute bottom-4 left-4">
+<div class="panel p-3 rounded-DEFAULT bg-surface-container-low/90 backdrop-blur-sm">
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">SCALE: 1:500</span>
+</div>
+</div>
+</main>
+<!-- Spatial Telemetry Sidebar -->
+<aside class="w-80 border-l border-outline-variant bg-surface-dim flex flex-col z-40 panel">
+<div class="p-4 border-b border-outline-variant">
+<h2 class="font-telemetry-md text-telemetry-md text-primary mb-1">SPATIAL TELEMETRY</h2>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">ROVER 01 LIVE DATA</span>
+</div>
+<div class="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
+<!-- Position -->
+<div>
+<h3 class="font-label-caps text-label-caps text-on-surface-variant mb-2">POSITION (GLOBAL)</h3>
+<div class="grid grid-cols-2 gap-2">
+<div class="recessed p-2 rounded-DEFAULT flex flex-col items-end">
+<span class="font-label-caps text-label-caps text-on-surface-variant">X-COORD</span>
+<span class="font-telemetry-md text-telemetry-md text-primary-fixed-dim">4521.88</span>
+</div>
+<div class="recessed p-2 rounded-DEFAULT flex flex-col items-end">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Y-COORD</span>
+<span class="font-telemetry-md text-telemetry-md text-primary-fixed-dim">-1092.45</span>
+</div>
+<div class="recessed p-2 rounded-DEFAULT flex flex-col items-end col-span-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Z-DEPTH</span>
+<span class="font-telemetry-md text-telemetry-md text-secondary-container">-450.00 M</span>
+</div>
+</div>
+</div>
+<!-- Orientation -->
+<div>
+<h3 class="font-label-caps text-label-caps text-on-surface-variant mb-2">ORIENTATION</h3>
+<div class="recessed p-3 rounded-DEFAULT flex justify-between items-center">
+<span class="font-label-standard text-label-standard text-on-surface">HEADING</span>
+<span class="font-telemetry-md text-telemetry-md text-primary-fixed-dim">274.5° W</span>
+</div>
+</div>
+<!-- Velocity -->
+<div>
+<h3 class="font-label-caps text-label-caps text-on-surface-variant mb-2">VELOCITY</h3>
+<div class="flex flex-col gap-2">
+<div class="recessed p-2 rounded-DEFAULT flex justify-between items-center">
+<span class="font-label-standard text-label-standard text-on-surface-variant">LINEAR</span>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface">1.2 M/S</span>
+</div>
+<div class="recessed p-2 rounded-DEFAULT flex justify-between items-center">
+<span class="font-label-standard text-label-standard text-on-surface-variant">ANGULAR</span>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface">0.0 RAD/S</span>
+</div>
+</div>
+</div>
+<!-- Layer Toggles -->
+<div class="mt-4">
+<h3 class="font-label-caps text-label-caps text-on-surface-variant mb-3">MAP LAYERS</h3>
+<div class="flex flex-col gap-2">
+<label class="flex items-center justify-between p-2 recessed rounded-DEFAULT active-glow cursor-pointer">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-fixed-dim text-sm" data-icon="grid_on">grid_on</span>
+<span class="font-label-standard text-label-standard text-on-surface">Occupancy</span>
+</div>
+<div class="w-8 h-4 bg-primary-fixed-dim rounded-full flex items-center justify-end p-0.5">
+<div class="w-3 h-3 bg-on-primary-fixed rounded-full"></div>
+</div>
+</label>
+<label class="flex items-center justify-between p-2 recessed rounded-DEFAULT cursor-pointer opacity-70 hover:opacity-100">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-error text-sm" data-icon="warning">warning</span>
+<span class="font-label-standard text-label-standard text-on-surface">Hazards</span>
+</div>
+<div class="w-8 h-4 bg-surface-variant rounded-full flex items-center justify-start p-0.5">
+<div class="w-3 h-3 bg-on-surface-variant rounded-full"></div>
+</div>
+</label>
+<label class="flex items-center justify-between p-2 recessed rounded-DEFAULT active-glow cursor-pointer">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-container text-sm" data-icon="route">route</span>
+<span class="font-label-standard text-label-standard text-on-surface">Route</span>
+</div>
+<div class="w-8 h-4 bg-primary-fixed-dim rounded-full flex items-center justify-end p-0.5">
+<div class="w-3 h-3 bg-on-primary-fixed rounded-full"></div>
+</div>
+</label>
+<label class="flex items-center justify-between p-2 recessed rounded-DEFAULT cursor-pointer opacity-70 hover:opacity-100">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary-container text-sm" data-icon="person_search">person_search</span>
+<span class="font-label-standard text-label-standard text-on-surface">Victims</span>
+</div>
+<div class="w-8 h-4 bg-surface-variant rounded-full flex items-center justify-start p-0.5">
+<div class="w-3 h-3 bg-on-surface-variant rounded-full"></div>
+</div>
+</label>
+<label class="flex items-center justify-between p-2 recessed rounded-DEFAULT active-glow cursor-pointer">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-fixed-dim text-sm" data-icon="flag">flag</span>
+<span class="font-label-standard text-label-standard text-on-surface">Waypoints</span>
+</div>
+<div class="w-8 h-4 bg-primary-fixed-dim rounded-full flex items-center justify-end p-0.5">
+<div class="w-3 h-3 bg-on-primary-fixed rounded-full"></div>
+</div>
+</label>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</body></html>

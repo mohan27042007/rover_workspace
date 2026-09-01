@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DIAGNOSTICS - System Health</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&amp;family=Lora:wght@400;500;700&amp;family=Jetbrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f1f4f0", tertiary: "#5b0002", "primary-fixed-dim": "#bfc2ff", "on-tertiary-fixed-variant": "#910809", primary: "#030097", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb4aa", "on-surface": "#181c1a", "on-secondary-fixed": "#1a1c1b", "on-primary-fixed": "#02006e", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "on-secondary-container": "#636563", "outline-variant": "#c6c5d7", "surface-container-highest": "#e0e3df", "on-error": "#ffffff", "on-tertiary-container": "#ff897a", "tertiary-container": "#850004", "error-container": "#ffdad6", "on-secondary": "#ffffff", "surface-variant": "#e0e3df", "on-tertiary-fixed": "#410001", "on-primary-container": "#9da3ff", "inverse-on-surface": "#eff2ed", "surface-bright": "#f7faf6", "on-primary-fixed-variant": "#272bc6", "surface-dim": "#d8dbd7", "secondary-container": "#e2e3e0", "on-secondary-fixed-variant": "#454745", "on-surface-variant": "#454555", "surface-tint": "#4349dd", "surface-container-high": "#e6e9e5", "inverse-primary": "#bfc2ff", "secondary-fixed": "#e2e3e0", "primary-container": "#1c1fbf", "tertiary-fixed": "#ffdad5", surface: "#f7faf6", "primary-fixed": "#e0e0ff", "on-primary": "#ffffff", "on-background": "#181c1a", error: "#ba1a1a", outline: "#767686", "secondary-fixed-dim": "#c6c7c4", secondary: "#5d5f5d", background: "#f7faf6", "inverse-surface": "#2d312f", "surface-container": "#ecefea"}, borderRadius: {DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem"}, spacing: {"grid-columns": "12", gutter: "8px", "panel-padding": "12px", unit: "4px", "section-margin": "16px"}, fontFamily: {"label-caps": ["Space Mono"], "label-standard": ["Space Mono"], "telemetry-sm": ["JetBrains Mono"], "body-reading": ["Lora"], "telemetry-lg": ["JetBrains Mono"], "telemetry-md": ["JetBrains Mono"], headline: ["Fraunces"], display: ["Fraunces"], body: ["Lora"], label: ["Jetbrains Mono"], "body-small": ["Lora"], "display-lg": ["Fraunces"], "display-hero": ["Fraunces"], "display-md": ["Fraunces"]}, fontSize: {"label-caps": ["11px", {lineHeight: "16px", letterSpacing: "0.06em", fontWeight: "700"}], "label-standard": ["12px", {lineHeight: "16px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-sm": ["12px", {lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "400"}], "body-reading": ["15px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-lg": ["32px", {lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "500"}], "telemetry-md": ["16px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "500"}], "body-small": ["13px", {lineHeight: "18px", letterSpacing: "0em", fontWeight: "400"}], "display-lg": ["28px", {lineHeight: "34px", letterSpacing: "-0.01em", fontWeight: "500"}], label: ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500"}], "display-hero": ["56px", {lineHeight: "56px", letterSpacing: "-0.01em", fontWeight: "500"}], "display-md": ["20px", {lineHeight: "26px", letterSpacing: "0em", fontWeight: "500"}]}}}};</script>
+<style>
+        /* Utility for 1px stroke icons */
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined.filled {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen overflow-hidden flex flex-col font-body-reading text-body-reading">
+<!-- TopAppBar -->
+<header class="bg-surface-container-low dark:bg-surface-container-low font-telemetry-md text-telemetry-md fixed w-full top-0 border-b border-outline-variant flex justify-between items-center px-gutter h-12 z-50">
+<div class="flex items-center gap-4">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-primary-fixed-dim">HITL-AAMR</span>
+<nav class="hidden md:flex gap-6 ml-8">
+<!-- No active tab matches TopAppBar links based on hierarchy -->
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Control</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Map</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Log</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Comms</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Alerts</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined hover:bg-surface-container-highest transition-colors p-1 rounded cursor-pointer">signal_cellular_alt</span>
+<span class="material-symbols-outlined hover:bg-surface-container-highest transition-colors p-1 rounded cursor-pointer">battery_charging_full</span>
+<span class="material-symbols-outlined hover:bg-surface-container-highest transition-colors p-1 rounded cursor-pointer">timer</span>
+</div>
+<span class="font-label-caps text-label-caps text-on-surface px-3 py-1 bg-surface-container border border-outline-variant rounded">ROVER 01</span>
+<button class="bg-[#FF1744] text-white font-label-caps text-label-caps px-4 py-1.5 border-2 border-[#FF1744] active:scale-95 transition-transform font-bold tracking-widest rounded-sm">E-STOP</button>
+</div>
+</header>
+<div class="flex flex-1 pt-12 h-screen">
+<!-- SideNavBar -->
+<aside class="bg-surface-dim dark:bg-surface-dim font-label-standard text-label-standard fixed left-0 top-12 bottom-0 flex flex-col z-40 w-64 border-r border-outline-variant transition-all duration-150 ease-in-out">
+<div class="p-4 border-b border-outline-variant flex items-center gap-3">
+<div class="w-10 h-10 bg-surface-container-highest rounded-full flex items-center justify-center border border-outline-variant">
+<span class="material-symbols-outlined text-primary-fixed-dim">account_circle</span>
+</div>
+<div>
+<div class="font-telemetry-md text-telemetry-md text-primary">OP-0142</div>
+<div class="text-on-surface-variant font-telemetry-sm text-telemetry-sm">Sector 7G Rescue</div>
+</div>
+</div>
+<nav class="flex-1 overflow-y-auto py-2">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">dashboard</span> Mission Control
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">assignment</span> Mission
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">map</span> Map
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">list_alt</span> Event Log
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">forum</span> Communication
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">warning</span> Alerts
+                </a>
+<!-- ACTIVE TAB -->
+<a class="flex items-center gap-3 px-4 py-3 bg-surface-container-highest text-primary-fixed-dim border-l-4 border-primary-fixed-dim" href="#">
+<span class="material-symbols-outlined filled">memory</span> Diagnostics
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">account_tree</span> Architecture
+                </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">settings</span> Settings
+                </a>
+</nav>
+<div class="p-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 px-2 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">monitor_heart</span> System Health
+                </a>
+<a class="flex items-center gap-3 px-2 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high" href="#">
+<span class="material-symbols-outlined">help</span> Support
+                </a>
+<button class="mt-4 w-full border border-[#FF1744] text-[#FF1744] font-label-caps text-label-caps py-2 rounded-sm hover:bg-[#FF1744] hover:text-white transition-colors">
+                    EMERGENCY OVERRIDE
+                </button>
+</div>
+</aside>
+<!-- Main Canvas -->
+<main class="ml-64 flex-1 p-section-margin overflow-y-auto h-full bg-background">
+<div class="flex justify-between items-end mb-4 border-b border-outline-variant pb-2">
+<h1 class="font-telemetry-lg text-telemetry-lg text-on-surface uppercase tracking-wider">Subsystem Diagnostics</h1>
+<div class="flex gap-4 font-telemetry-sm text-telemetry-sm">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span> Online</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span> Warning</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-error"></span> Offline</span>
+</div>
+</div>
+<div class="grid grid-cols-12 gap-gutter auto-rows-min">
+<!-- Raspberry Pi 5 -->
+<div class="col-span-12 md:col-span-4 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">RASPBERRY PI 5 (MAIN)</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-telemetry-sm text-telemetry-sm text-on-surface-variant">
+<span>CPU UTIL</span>
+<span class="text-primary-fixed-dim">42%</span>
+</div>
+<div class="w-full bg-surface-container-lowest h-1.5 rounded-sm overflow-hidden border border-outline-variant">
+<div class="bg-primary-fixed-dim h-full" style="width: 42%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-telemetry-sm text-telemetry-sm text-on-surface-variant">
+<span>MEM UTIL</span>
+<span class="text-secondary-fixed-dim">78%</span>
+</div>
+<div class="w-full bg-surface-container-lowest h-1.5 rounded-sm overflow-hidden border border-outline-variant">
+<div class="bg-secondary-fixed-dim h-full" style="width: 78%"></div>
+</div>
+</div>
+<div class="flex justify-between items-center font-telemetry-sm text-telemetry-sm mt-2 p-2 bg-surface-container-lowest border border-outline-variant rounded-sm">
+<span class="text-on-surface-variant">CORE TEMP</span>
+<span class="text-on-surface">54.2 °C</span>
+</div>
+</div>
+<!-- ESP32 -->
+<div class="col-span-12 md:col-span-4 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">ESP32 (LOW-LEVEL CTRL)</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="grid grid-cols-2 gap-2 mt-2">
+<div class="bg-surface-container-lowest p-2 border border-outline-variant rounded-sm flex flex-col">
+<span class="font-label-caps text-label-caps text-on-surface-variant">COM PORT</span>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface">/dev/ttyUSB0</span>
+</div>
+<div class="bg-surface-container-lowest p-2 border border-outline-variant rounded-sm flex flex-col items-end">
+<span class="font-label-caps text-label-caps text-on-surface-variant">BAUD</span>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface">115200</span>
+</div>
+<div class="col-span-2 bg-surface-container-lowest p-2 border border-outline-variant rounded-sm flex justify-between items-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant">LOOP CYCLE</span>
+<span class="font-telemetry-sm text-telemetry-sm text-primary-fixed-dim">2.1 ms</span>
+</div>
+</div>
+</div>
+<!-- ROS 2 -->
+<div class="col-span-12 md:col-span-4 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">ROS 2 CORE</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="flex flex-col gap-2 mt-2 font-telemetry-sm text-telemetry-sm">
+<div class="flex justify-between items-center">
+<span class="text-on-surface-variant">ACTIVE NODES</span>
+<span class="text-on-surface">24</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-on-surface-variant">PUBLISHERS</span>
+<span class="text-on-surface">112</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-on-surface-variant">SUBSCRIBERS</span>
+<span class="text-on-surface">98</span>
+</div>
+<div class="flex justify-between items-center p-2 bg-surface-container-lowest border border-outline-variant rounded-sm mt-1">
+<span class="text-on-surface-variant">QoS FAULTS</span>
+<span class="text-primary-fixed-dim">0</span>
+</div>
+</div>
+</div>
+<!-- Lidar -->
+<div class="col-span-12 md:col-span-3 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">LIDAR RPLIDAR A3</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="flex flex-col gap-3 mt-2">
+<div class="text-center p-3 bg-surface-container-lowest border border-outline-variant rounded-sm shadow-inner">
+<div class="font-telemetry-lg text-telemetry-lg text-primary-fixed-dim">10.0</div>
+<div class="font-label-caps text-label-caps text-on-surface-variant">SCAN RATE (Hz)</div>
+</div>
+<div class="flex justify-between font-telemetry-sm text-telemetry-sm">
+<span class="text-on-surface-variant">PTS/SEC</span>
+<span class="text-on-surface">16,420</span>
+</div>
+</div>
+</div>
+<!-- AI Perception -->
+<div class="col-span-12 md:col-span-5 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">AI PERCEPTION (YOLOv8)</span>
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span>
+</div>
+<div class="flex gap-4 mt-2">
+<div class="flex-1 flex flex-col gap-2">
+<div class="flex justify-between font-telemetry-sm text-telemetry-sm text-on-surface-variant">
+<span>INFERENCE FPS</span>
+<span class="text-secondary-fixed-dim">14.2</span>
+</div>
+<div class="w-full bg-surface-container-lowest h-1.5 rounded-sm overflow-hidden border border-outline-variant">
+<div class="bg-secondary-fixed-dim h-full" style="width: 45%"></div>
+</div>
+<div class="text-right font-label-caps text-label-caps text-secondary-fixed-dim mt-1">TARGET: 30 FPS</div>
+</div>
+<div class="flex-1 flex flex-col gap-2">
+<div class="bg-surface-container-lowest p-2 border border-outline-variant rounded-sm flex justify-between items-center h-full">
+<span class="font-label-caps text-label-caps text-on-surface-variant">LATENCY</span>
+<span class="font-telemetry-sm text-telemetry-sm text-secondary-fixed-dim">72 ms</span>
+</div>
+</div>
+</div>
+</div>
+<!-- SLAM -->
+<div class="col-span-12 md:col-span-4 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">NAV2 / SLAM</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="flex flex-col gap-2 mt-2 font-telemetry-sm text-telemetry-sm">
+<div class="flex justify-between items-center">
+<span class="text-on-surface-variant">MAP RESOLUTION</span>
+<span class="text-on-surface">0.05 m/px</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-on-surface-variant">POSE UPDATE</span>
+<span class="text-on-surface">20 Hz</span>
+</div>
+<div class="flex justify-between items-center p-2 bg-surface-container-lowest border border-outline-variant rounded-sm mt-1">
+<span class="text-on-surface-variant">COSTMAP STATE</span>
+<span class="text-primary-fixed-dim uppercase tracking-widest text-[10px]">SYNCED</span>
+</div>
+</div>
+</div>
+<!-- Gas Sensor -->
+<div class="col-span-12 md:col-span-3 bg-surface-container-low border border-outline-variant rounded p-panel-padding flex flex-col gap-3">
+<div class="flex justify-between items-center border-b border-outline-variant pb-2">
+<span class="font-label-caps text-label-caps text-on-surface">MQ-2 GAS SENSOR</span>
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_4px_#00daf3]"></span>
+</div>
+<div class="flex flex-col gap-3 mt-2">
+<div class="text-center p-3 bg-surface-container-lowest border border-outline-variant rounded-sm shadow-inner relative overflow-hidden">
+<!-- Subtle glow background indicator -->
+<div class="absolute inset-0 bg-primary-fixed-dim opacity-5"></div>
+<div class="font-telemetry-lg text-telemetry-lg text-on-surface relative z-10">420</div>
+<div class="font-label-caps text-label-caps text-on-surface-variant relative z-10">PPM CO2 EQ</div>
+</div>
+<div class="flex justify-between font-telemetry-sm text-telemetry-sm px-1">
+<span class="text-on-surface-variant">THRESHOLD</span>
+<span class="text-secondary-fixed-dim">1000</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Alert Thresholds</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;700&amp;family=Lora:wght@400;500;700&amp;family=Jetbrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f1f4f0", tertiary: "#5b0002", "primary-fixed-dim": "#bfc2ff", "on-tertiary-fixed-variant": "#910809", primary: "#030097", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb4aa", "on-surface": "#181c1a", "on-secondary-fixed": "#1a1c1b", "on-primary-fixed": "#02006e", "on-tertiary": "#ffffff", "on-error-container": "#93000a", "on-secondary-container": "#636563", "outline-variant": "#c6c5d7", "surface-container-highest": "#e0e3df", "on-error": "#ffffff", "on-tertiary-container": "#ff897a", "tertiary-container": "#850004", "error-container": "#ffdad6", "on-secondary": "#ffffff", "surface-variant": "#e0e3df", "on-tertiary-fixed": "#410001", "on-primary-container": "#9da3ff", "inverse-on-surface": "#eff2ed", "surface-bright": "#f7faf6", "on-primary-fixed-variant": "#272bc6", "surface-dim": "#d8dbd7", "secondary-container": "#e2e3e0", "on-secondary-fixed-variant": "#454745", "on-surface-variant": "#454555", "surface-tint": "#4349dd", "surface-container-high": "#e6e9e5", "inverse-primary": "#bfc2ff", "secondary-fixed": "#e2e3e0", "primary-container": "#1c1fbf", "tertiary-fixed": "#ffdad5", surface: "#f7faf6", "primary-fixed": "#e0e0ff", "on-primary": "#ffffff", "on-background": "#181c1a", error: "#ba1a1a", outline: "#767686", "secondary-fixed-dim": "#c6c7c4", secondary: "#5d5f5d", background: "#f7faf6", "inverse-surface": "#2d312f", "surface-container": "#ecefea"}, borderRadius: {DEFAULT: "0.125rem", lg: "0.25rem", xl: "0.5rem", full: "0.75rem"}, spacing: {"grid-columns": "12", gutter: "8px", "panel-padding": "12px", unit: "4px", "section-margin": "16px"}, fontFamily: {"label-caps": ["Space Mono"], "label-standard": ["Space Mono"], "telemetry-sm": ["JetBrains Mono"], "body-reading": ["Lora"], "telemetry-lg": ["JetBrains Mono"], "telemetry-md": ["JetBrains Mono"], headline: ["Fraunces"], display: ["Fraunces"], body: ["Lora"], label: ["Jetbrains Mono"], "body-small": ["Lora"], "display-lg": ["Fraunces"], "display-hero": ["Fraunces"], "display-md": ["Fraunces"]}, fontSize: {"label-caps": ["11px", {lineHeight: "16px", letterSpacing: "0.06em", fontWeight: "700"}], "label-standard": ["12px", {lineHeight: "16px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-sm": ["12px", {lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "400"}], "body-reading": ["15px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "400"}], "telemetry-lg": ["32px", {lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "500"}], "telemetry-md": ["16px", {lineHeight: "22px", letterSpacing: "0em", fontWeight: "500"}], "body-small": ["13px", {lineHeight: "18px", letterSpacing: "0em", fontWeight: "400"}], "display-lg": ["28px", {lineHeight: "34px", letterSpacing: "-0.01em", fontWeight: "500"}], label: ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500"}], "display-hero": ["56px", {lineHeight: "56px", letterSpacing: "-0.01em", fontWeight: "500"}], "display-md": ["20px", {lineHeight: "26px", letterSpacing: "0em", fontWeight: "500"}]}}}};</script>
+<style>
+        body {
+            background-color: #0F1115;
+            color: #e0e2ec;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .recessed-input {
+            background-color: #0A0C0E;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+<!-- TopAppBar -->
+<header class="bg-surface-container-low dark:bg-surface-container-low flex justify-between items-center w-full px-gutter h-12 z-50 border-b border-outline-variant docked full-width top-0">
+<div class="flex items-center gap-4">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-primary-fixed-dim">HITL-AAMR</span>
+<nav class="hidden md:flex gap-4 ml-4">
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Control</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Map</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Log</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Comms</a>
+<a class="text-primary-fixed-dim border-b-2 border-primary-fixed-dim pb-1 font-label-standard text-label-standard active:scale-95 duration-75 px-2 py-1" href="#">Alerts</a>
+<a class="text-on-surface-variant font-label-standard text-label-standard hover:bg-surface-container-highest transition-colors active:scale-95 duration-75 px-2 py-1 rounded" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="signal_cellular_alt">signal_cellular_alt</span>
+<span class="material-symbols-outlined" data-icon="battery_charging_full">battery_charging_full</span>
+<span class="material-symbols-outlined" data-icon="timer">timer</span>
+</div>
+<span class="font-telemetry-md text-telemetry-md text-primary-fixed-dim">ROVER 01</span>
+<button class="bg-[#FF1744] text-white border-2 border-[#FF1744] font-telemetry-md text-telemetry-md px-4 py-1 rounded font-bold hover:bg-opacity-80 transition-colors">E-STOP</button>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- SideNavBar -->
+<nav class="bg-surface-dim dark:bg-surface-dim border-r border-outline-variant w-64 flex flex-col z-40 hidden md:flex transition-all duration-150 ease-in-out h-[calc(100vh-3rem)]">
+<div class="p-4 border-b border-outline-variant">
+<div class="font-telemetry-md text-telemetry-md text-primary mb-1">OP-0142</div>
+<div class="text-on-surface-variant text-xs">Sector 7G Rescue</div>
+</div>
+<div class="flex-1 overflow-y-auto py-2">
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-standard text-label-standard">Mission Control</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="assignment">assignment</span>
+<span class="font-label-standard text-label-standard">Mission</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="map">map</span>
+<span class="font-label-standard text-label-standard">Map</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="list_alt">list_alt</span>
+<span class="font-label-standard text-label-standard">Event Log</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="forum">forum</span>
+<span class="font-label-standard text-label-standard">Communication</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 bg-surface-container-highest text-primary-fixed-dim border-l-4 border-primary-fixed-dim transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="warning">warning</span>
+<span class="font-label-standard text-label-standard">Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="memory">memory</span>
+<span class="font-label-standard text-label-standard">Diagnostics</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="account_tree">account_tree</span>
+<span class="font-label-standard text-label-standard">Architecture</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-label-standard text-label-standard">Settings</span>
+</a>
+</div>
+<div class="p-4 border-t border-outline-variant">
+<button class="w-full bg-[#FF1744] text-white font-label-caps text-label-caps py-2 rounded mb-4 hover:bg-opacity-80 transition-colors">EMERGENCY OVERRIDE</button>
+<div class="flex flex-col gap-2">
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="monitor_heart">monitor_heart</span>
+<span class="font-label-standard text-label-standard">System Health</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+<span class="font-label-standard text-label-standard">Support</span>
+</a>
+</div>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-gutter overflow-y-auto">
+<div class="max-w-5xl mx-auto">
+<div class="mb-section-margin flex justify-between items-end">
+<div>
+<h1 class="font-telemetry-lg text-telemetry-lg text-on-surface">ALERT THRESHOLDS</h1>
+<p class="font-body-reading text-body-reading text-on-surface-variant">Sensor environmental limits configuration.</p>
+</div>
+<div class="flex gap-2">
+<button class="bg-surface-container-highest border border-outline-variant text-on-surface px-4 py-2 rounded font-label-standard text-label-standard hover:bg-surface-variant transition-colors">Reset</button>
+<button class="bg-primary-container text-on-primary-container px-4 py-2 rounded font-label-standard text-label-standard hover:bg-primary-fixed transition-colors">Save</button>
+</div>
+</div>
+<!-- Grid Layout for Sensors -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+<!-- CH4 Sensor Panel -->
+<div class="bg-[#1A1D24] border border-[#2D323C] rounded p-panel-padding">
+<div class="flex items-center justify-between mb-4 border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="science">science</span>
+<h2 class="font-telemetry-md text-telemetry-md">METHANE (CH4)</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">PPM</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-on-surface w-1/3">Normal Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-on-surface font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="100"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#feb300] w-1/3">Caution Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#feb300] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="500"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="1000"/>
+</div>
+</div>
+</div>
+<!-- CO Sensor Panel -->
+<div class="bg-[#1A1D24] border border-[#2D323C] rounded p-panel-padding">
+<div class="flex items-center justify-between mb-4 border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="co2">co2</span>
+<h2 class="font-telemetry-md text-telemetry-md">CARBON MONOXIDE (CO)</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">PPM</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-on-surface w-1/3">Normal Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-on-surface font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="9"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#feb300] w-1/3">Caution Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#feb300] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="35"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="100"/>
+</div>
+</div>
+</div>
+<!-- O2 Sensor Panel -->
+<div class="bg-[#1A1D24] border border-[#2D323C] rounded p-panel-padding">
+<div class="flex items-center justify-between mb-4 border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="air">air</span>
+<h2 class="font-telemetry-md text-telemetry-md">OXYGEN (O2)</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">% VOL</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">Low Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" step="0.1" type="number" value="19.5"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#feb300] w-1/3">Low Caution Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#feb300] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" step="0.1" type="number" value="20.5"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-on-surface w-1/3">Normal Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-on-surface font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" step="0.1" type="number" value="20.9"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">High Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" step="0.1" type="number" value="23.5"/>
+</div>
+</div>
+</div>
+<!-- Temp Sensor Panel -->
+<div class="bg-[#1A1D24] border border-[#2D323C] rounded p-panel-padding">
+<div class="flex items-center justify-between mb-4 border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="thermostat">thermostat</span>
+<h2 class="font-telemetry-md text-telemetry-md">TEMPERATURE</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">°C</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-on-surface w-1/3">Normal Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-on-surface font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="30"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#feb300] w-1/3">Caution Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#feb300] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="45"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="60"/>
+</div>
+</div>
+</div>
+<!-- Humidity Sensor Panel -->
+<div class="bg-[#1A1D24] border border-[#2D323C] rounded p-panel-padding">
+<div class="flex items-center justify-between mb-4 border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2 text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="humidity_percentage">humidity_percentage</span>
+<h2 class="font-telemetry-md text-telemetry-md">HUMIDITY</h2>
+</div>
+<span class="font-telemetry-sm text-telemetry-sm text-on-surface-variant">% RH</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-on-surface w-1/3">Normal Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-on-surface font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="60"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#feb300] w-1/3">Caution Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#feb300] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="85"/>
+</div>
+<div class="flex items-center justify-between">
+<label class="font-label-standard text-label-standard text-[#ffb4ab] w-1/3">Critical Limit</label>
+<input class="recessed-input border border-[#2D323C] focus:border-primary-fixed-dim focus:ring-0 text-[#ffb4ab] font-telemetry-sm text-telemetry-sm px-2 py-1 w-24 text-right rounded" type="number" value="95"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>
