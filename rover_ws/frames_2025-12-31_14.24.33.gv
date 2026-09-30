@@ -1,0 +1,15 @@
+digraph G {
+"odom" -> "base_footprint"[label=" Broadcaster: default_authority\nAverage rate: 32.308\nBuffer length: 9.1\nMost recent transform: 285.16\nOldest transform: 276.06\n"];
+"base_link" -> "front_left_link"[label=" Broadcaster: default_authority\nAverage rate: 25.935\nBuffer length: 9.601\nMost recent transform: 285.139\nOldest transform: 275.538\n"];
+"base_footprint" -> "base_link"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+"base_link" -> "front_right_link"[label=" Broadcaster: default_authority\nAverage rate: 25.935\nBuffer length: 9.601\nMost recent transform: 285.139\nOldest transform: 275.538\n"];
+"base_link" -> "rear_left_link"[label=" Broadcaster: default_authority\nAverage rate: 25.935\nBuffer length: 9.601\nMost recent transform: 285.139\nOldest transform: 275.538\n"];
+"base_link" -> "rear_right_link"[label=" Broadcaster: default_authority\nAverage rate: 25.935\nBuffer length: 9.601\nMost recent transform: 285.139\nOldest transform: 275.538\n"];
+"base_link" -> "camera_link"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+"camera_link" -> "camera_optical_frame"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+"base_link" -> "lidar_link"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+edge [style=invis];
+ subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
+"Recorded at time: 1767171273.1515923"[ shape=plaintext ] ;
+}->"odom";
+}
