@@ -74,10 +74,11 @@ controller_server:
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
-    # IMPORTANT: Output to the Nav topic for Twist Mux
-    cmd_vel_topic: "cmd_vel_nav"
-    # --- CRITICAL JAZZY FIX ---
-    use_stamped_vel: true
+    # Output goes to cmd_vel_nav (remapped by nav2_bringup/navigation_launch.py)
+    # -> velocity_smoother -> cmd_vel_smoothed -> collision_monitor -> cmd_vel_nav_safe -> twist_mux.
+    # Jazzy parameter name (use_stamped_vel / cmd_vel_topic do not exist and were silently ignored,
+    # so Nav2 published Twist while twist_mux expects TwistStamped -> Nav2 could never drive).
+    enable_stamped_cmd_vel: true
     
     progress_checker_plugin: "progress_checker"
     goal_checker_plugins: ["general_goal_checker"] 
@@ -130,7 +131,9 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      footprint: "[ [0.22, 0.18], [0.22, -0.18], [-0.22, -0.18], [-0.22, 0.18] ]"
+      # Wheel envelope from the teleop_ws URDF (track 0.49 + 0.10 wheels = 0.59 m wide, ~0.51 m long).
+      # ADD the bucket/arm here once it is mounted.
+      footprint: "[ [0.26, 0.30], [0.26, -0.30], [-0.26, -0.30], [-0.26, 0.30] ]"
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -158,7 +161,9 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_footprint
       use_sim_time: False
-      footprint: "[ [0.22, 0.18], [0.22, -0.18], [-0.22, -0.18], [-0.22, 0.18] ]"
+      # Wheel envelope from the teleop_ws URDF (track 0.49 + 0.10 wheels = 0.59 m wide, ~0.51 m long).
+      # ADD the bucket/arm here once it is mounted.
+      footprint: "[ [0.26, 0.30], [0.26, -0.30], [-0.26, -0.30], [-0.26, 0.30] ]"
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -210,6 +215,7 @@ planner_server:
 docking_server:
   ros__parameters:
     use_sim_time: False
+    enable_stamped_cmd_vel: true
     controller_frequency: 50.0
     dock_plugins: ['simple_charging_dock']
     simple_charging_dock:
@@ -222,6 +228,7 @@ behavior_server:
     costmap_topic: local_costmap/costmap_raw
     footprint_topic: local_costmap/published_footprint
     cycle_frequency: 10.0
+    enable_stamped_cmd_vel: true    # spin / backup publish on cmd_vel_nav too
     behavior_plugins: ["spin", "backup", "wait"]
     spin:
       plugin: "nav2_behaviors::Spin"
@@ -238,13 +245,33 @@ behavior_server:
     min_rotational_vel: 0.4
     rotational_acc_lim: 3.2
 
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: False
+    enable_stamped_cmd_vel: true
+    smoothing_frequency: 20.0
+    scale_velocities: False
+    feedback: "OPEN_LOOP"
+    # [x, y, theta] - match the RPP controller above (0.3 m/s, 1.0 rad/s)
+    max_velocity: [0.3, 0.0, 1.0]
+    min_velocity: [-0.3, 0.0, -1.0]
+    max_accel: [1.0, 0.0, 3.2]
+    max_decel: [-1.0, 0.0, -3.2]
+    odom_topic: "odometry/filtered"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+
 collision_monitor:
   ros__parameters:
     use_sim_time: False
+    enable_stamped_cmd_vel: true
     base_frame_id: "base_footprint"
     odom_frame_id: "odom"
     cmd_vel_in_topic: "cmd_vel_smoothed"
-    cmd_vel_out_topic: "cmd_vel"
+    # Final, collision-checked Nav2 output -> twist_mux (topic 'navigation').
+    # NOT plain cmd_vel: teleop_twist_keyboard etc. publish there and would drive as "navigation".
+    cmd_vel_out_topic: "cmd_vel_nav_safe"
     transform_tolerance: 0.1
     source_timeout: 5.0
     base_shift_correction: True
@@ -258,7 +285,8 @@ collision_monitor:
     polygons: ["FootprintApproach"]
     FootprintApproach:
       type: "polygon"
-      points: "[[0.25, 0.2], [0.25, -0.2], [-0.25, -0.2], [-0.25, 0.2]]"
+      # 5 cm outside the footprint (the old 0.5 x 0.4 m zone was smaller than the robot)
+      points: "[[0.31, 0.35], [0.31, -0.35], [-0.31, -0.35], [-0.31, 0.35]]"
       action_type: "stop"
       min_points: 4
       visualize: True

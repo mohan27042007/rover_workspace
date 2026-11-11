@@ -9,9 +9,20 @@ import math
 import time
 from sensor_msgs.msg import Imu
 
+try:
+    import serial  # pyserial, only needed for transport:=serial
+except ImportError:
+    serial = None
 
+
+# Defaults for transport:=udp (the original WiFi link)
 ESP32_IP = "192.168.0.200"
 ESP32_PORT = 8888
+
+# Line protocol is identical on both transports (one message per line):
+#   Pi -> ESP32 : "M<left_pwm>_<right_pwm>"
+#   ESP32 -> Pi : "E:<left_ticks>:<right_ticks>"
+#                 "I:<ax>:<ay>:<az>:<gx>:<gy>:<gz>:<qw>:<qx>:<qy>:<qz>"
 
 
 # ----------------------------------------
@@ -41,14 +52,45 @@ class WifiBridge(Node):
         self.declare_parameter('wheel_base', 0.49) # Track Width (0.49m)
         self.declare_parameter('wheel_radius', 0.07)
         self.declare_parameter('ticks_per_rev', 1500.0) # User calibration: 3000 was 0.5x scale, so 1500 should be 1.0x
+        # Open-loop speed calibration (defaults = the original hard-coded behaviour):
+        #   max_wheel_speed = wheel speed in m/s at PWM 255 (measure it: see report Task 5)
+        #   turn_gain       = extra turning effort for skid-steer slip (measure: commanded vs real yaw rate)
+        self.declare_parameter('max_wheel_speed', 1.0)
+        self.declare_parameter('turn_gain', 4.0)
 
         self.wheel_base = self.get_parameter('wheel_base').value
         self.wheel_radius = self.get_parameter('wheel_radius').value
         self.ticks_per_rev = self.get_parameter('ticks_per_rev').value
+        self.max_wheel_speed = self.get_parameter('max_wheel_speed').value
+        self.turn_gain = self.get_parameter('turn_gain').value
 
-        # ---- UDP socket ----
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setblocking(False)
+        # ---- ESP32 link: 'serial' (USB cable, recommended) or 'udp' (WiFi) ----
+        self.declare_parameter('transport', 'udp')
+        self.declare_parameter('esp32_ip', ESP32_IP)
+        self.declare_parameter('esp32_port', ESP32_PORT)
+        self.declare_parameter('serial_port', '/dev/esp32')
+        self.declare_parameter('serial_baud', 115200)
+
+        self.transport = self.get_parameter('transport').value
+        self.esp32_addr = (self.get_parameter('esp32_ip').value,
+                           self.get_parameter('esp32_port').value)
+        self.serial_port = self.get_parameter('serial_port').value
+        self.serial_baud = self.get_parameter('serial_baud').value
+
+        self.sock = None
+        self.ser = None
+        self.rx_buffer = b""
+        self.last_serial_attempt = 0.0
+
+        if self.transport == 'udp':
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.sock.setblocking(False)
+        elif self.transport == 'serial':
+            if serial is None:
+                raise RuntimeError("transport:=serial needs pyserial (sudo apt install python3-serial)")
+            self.open_serial()
+        else:
+            raise ValueError(f"Unknown transport '{self.transport}' (use 'serial' or 'udp')")
 
         # ---- ROS publishers ----
         self.odom_pub = self.create_publisher(Odometry, "/odom", 10)
@@ -75,10 +117,45 @@ class WifiBridge(Node):
         # IMU state
         self.last_imu_stamp = self.get_clock().now()
 
-        # Read UDP at 50 Hz
-        self.create_timer(0.02, self.read_udp_loop)
+        # Read the ESP32 link at 50 Hz
+        self.create_timer(0.02, self.read_loop)
 
-        self.get_logger().info(f"wifi_bridge started. Listening on {ESP32_PORT}")
+        if self.transport == 'udp':
+            self.get_logger().info(f"wifi_bridge started (UDP) -> ESP32 at {self.esp32_addr[0]}:{self.esp32_addr[1]}")
+        else:
+            self.get_logger().info(f"wifi_bridge started (serial) on {self.serial_port} @ {self.serial_baud}")
+
+    # ----------------------------------------
+    # TRANSPORT (serial or UDP, same line protocol)
+    # ----------------------------------------
+    def open_serial(self):
+        self.last_serial_attempt = time.monotonic()
+        try:
+            self.ser = serial.Serial(self.serial_port, self.serial_baud, timeout=0, write_timeout=0.05)
+            self.rx_buffer = b""
+            self.get_logger().info(f"Serial link open: {self.serial_port}")
+        except (serial.SerialException, OSError) as e:
+            self.ser = None
+            self.get_logger().warn(f"Cannot open {self.serial_port}: {e} (retrying every 1s)")
+
+    def close_serial(self, reason):
+        self.get_logger().error(f"Serial link lost: {reason}")
+        try:
+            self.ser.close()
+        except Exception:
+            pass
+        self.ser = None
+
+    def send_line(self, line):
+        if self.transport == 'udp':
+            self.sock.sendto(line.encode(), self.esp32_addr)
+            return
+        if self.ser is None:
+            return
+        try:
+            self.ser.write((line + "\n").encode())
+        except (serial.SerialException, OSError) as e:
+            self.close_serial(e)
 
     # ----------------------------------------
     # SEND COMMANDS TO ESP32
@@ -97,13 +174,12 @@ class WifiBridge(Node):
         # Convert to PWM
         # We add a 'turn_gain' because skid-steer needs more torque to turn than to drive straight.
         # The kinematic formula (angular * wheelbase / 2) often yields very small PWM values.
-        turn_gain = 4.0 
-        
-        left_val = linear - (angular * self.wheel_base / 2.0 * turn_gain)
-        right_val = linear + (angular * self.wheel_base / 2.0 * turn_gain)
-        
-        left_pwm  = -int(left_val * MAX_PWM)
-        right_pwm = -int(right_val * MAX_PWM)
+        # Wheel speeds in m/s, scaled so PWM 255 = max_wheel_speed
+        left_val = linear - (angular * self.wheel_base / 2.0 * self.turn_gain)
+        right_val = linear + (angular * self.wheel_base / 2.0 * self.turn_gain)
+
+        left_pwm  = -int(left_val / self.max_wheel_speed * MAX_PWM)
+        right_pwm = -int(right_val / self.max_wheel_speed * MAX_PWM)
 
         # Basic Deadzone/Friction offset:
         # If we have a target but it's too small to move, boost it slightly or let it be.
@@ -116,7 +192,7 @@ class WifiBridge(Node):
         # print(f"DEBUG: Linear={linear:.2f} | LeftPWM={left_pwm} | RightPWM={right_pwm}")
 
         command = f"M{left_pwm}_{right_pwm}"
-        self.sock.sendto(command.encode(), (ESP32_IP, ESP32_PORT))
+        self.send_line(command)
 
     # ----------------------------------------
     # SAFETY WATCHDOG (CRITICAL)
@@ -127,19 +203,42 @@ class WifiBridge(Node):
         if (now - self.last_cmd_time).nanoseconds > 500 * 1e6:
             # Send stop command repeatedly (safe redundancy)
             stop_cmd = "M0_0"
-            self.sock.sendto(stop_cmd.encode(), (ESP32_IP, ESP32_PORT))
+            self.send_line(stop_cmd)
 
     # ----------------------------------------
-    # RECEIVE UDP DATA FROM ESP32
+    # RECEIVE DATA FROM ESP32
     # ----------------------------------------
-    def read_udp_loop(self):
+    def read_loop(self):
+        if self.transport == 'udp':
+            try:
+                while True:
+                    data, _ = self.sock.recvfrom(256)
+                    self.parse_packet(data.decode(errors='replace').strip())
+            except BlockingIOError:
+                pass
+            return
+
+        if self.ser is None:
+            # Cable unplugged / ESP32 reset: keep retrying
+            if time.monotonic() - self.last_serial_attempt > 1.0:
+                self.open_serial()
+            return
+
         try:
-            while True:
-                data, _ = self.sock.recvfrom(256)
-                message = data.decode().strip()
-                self.parse_packet(message)
-        except BlockingIOError:
-            pass
+            chunk = self.ser.read(4096)
+        except (serial.SerialException, OSError) as e:
+            self.close_serial(e)
+            return
+
+        self.rx_buffer += chunk
+        if len(self.rx_buffer) > 8192:
+            # Garbage with no newlines (wrong baud rate?) - don't grow forever
+            self.rx_buffer = self.rx_buffer[-1024:]
+        while b"\n" in self.rx_buffer:
+            line, self.rx_buffer = self.rx_buffer.split(b"\n", 1)
+            line = line.decode(errors='replace').strip()
+            if line:
+                self.parse_packet(line)
 
     # ----------------------------------------
     # PACKET PARSER (With Safety Checks)

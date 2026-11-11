@@ -38,8 +38,15 @@ class PerceptionGuard(Node):
             10
         )
 
+        # STALE COMMAND GUARD: a command older than cmd_timeout is never re-published.
+        # After one explicit stop we go silent, so wifi_bridge's own watchdog also fires.
+        self.declare_parameter('cmd_timeout', 0.3)
+        self.cmd_timeout = self.get_parameter('cmd_timeout').value
+
         # State
-        self.latest_cmd = TwistStamped()
+        self.latest_cmd = None
+        self.latest_cmd_time = None   # receive time on OUR clock (sender clocks may differ)
+        self.stop_sent = True
         self.last_boulder_time = 0.0
         self.last_crater_time = 0.0
 
@@ -52,11 +59,21 @@ class PerceptionGuard(Node):
     # ---------------- CMD CALLBACK ----------------
     def cmd_cb(self, msg):
         self.latest_cmd = msg
+        self.latest_cmd_time = self.get_clock().now()
+        self.stop_sent = False
 
     # ---------------- UDP READER ----------------
     def read_udp(self):
+        # Drain every queued packet so events never lag behind
+        while True:
+            try:
+                data, _ = self.sock.recvfrom(4096)
+            except BlockingIOError:
+                return
+            self.handle_packet(data)
+
+    def handle_packet(self, data):
         try:
-            data, _ = self.sock.recvfrom(4096)
             msg = json.loads(data.decode())
 
             now = time.time()
@@ -84,24 +101,37 @@ class PerceptionGuard(Node):
                 elif etype == "CRATER":
                     self.last_crater_time = now
 
-        except BlockingIOError:
-            pass
-
         except Exception as e:
             self.get_logger().warn(f"UDP Parse Error: {e}")
 
     # ---------------- CONTROL LOOP ----------------
     def control_loop(self):
         # SAFETY CHECK: Don't publish if we haven't received a command yet
-        if not self.latest_cmd.header.frame_id:
-             return
+        if self.latest_cmd is None:
+            return
+
+        stamp_now = self.get_clock().now()
+        age = (stamp_now - self.latest_cmd_time).nanoseconds / 1e9
+
+        if age > self.cmd_timeout:
+            # Upstream went quiet (key released, laptop/WiFi lost, Nav2 stopped).
+            # Send ONE explicit stop, then stay silent.
+            if not self.stop_sent:
+                stop = TwistStamped()
+                stop.header.stamp = stamp_now.to_msg()
+                stop.header.frame_id = self.latest_cmd.header.frame_id
+                self.cmd_pub.publish(stop)
+                self.stop_sent = True
+                self.get_logger().warn(f"No command for {age:.2f}s -> STOP")
+            return
 
         now = time.time()
 
         out = TwistStamped()
 
-        # CRITICAL → Copy header (Time Sync)
-        out.header = self.latest_cmd.header
+        # Fresh stamp on our clock; keep the sender's frame
+        out.header.stamp = stamp_now.to_msg()
+        out.header.frame_id = self.latest_cmd.header.frame_id
 
         # Copy original velocities
         out.twist.linear.x = self.latest_cmd.twist.linear.x

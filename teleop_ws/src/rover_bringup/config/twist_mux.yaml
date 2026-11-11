@@ -6,7 +6,9 @@ twist_mux:
 
     topics:
       navigation:
-        topic: cmd_vel_nav
+        # Nav2's FINAL output (after velocity_smoother + collision_monitor), see nav2_params_real.yaml.
+        # (cmd_vel_nav is the raw controller output and would bypass both.)
+        topic: cmd_vel_nav_safe
         timeout: 0.5
         priority: 10
       teleop:

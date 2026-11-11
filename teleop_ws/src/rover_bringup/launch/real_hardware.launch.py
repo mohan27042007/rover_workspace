@@ -6,6 +6,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch.conditions import IfCondition, UnlessCondition
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
     pkg_rover_bringup = get_package_share_directory('rover_bringup')
@@ -28,6 +29,12 @@ def generate_launch_description():
         description='Whether to run SLAM (True) or Localization (False)'
     )
 
+    esp32_transport_arg = DeclareLaunchArgument(
+        'esp32_transport',
+        default_value='udp',
+        description="ESP32 link: 'serial' (USB cable to /dev/esp32, recommended) or 'udp' (WiFi)"
+    )
+
     # ---------------------------------------------------------
     # CONDITIONAL LAUNCH LOGIC (Bypassing nav2_bringup crash)
     # ---------------------------------------------------------
@@ -37,7 +44,8 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('slam_toolbox'), 'launch', 'online_async_launch.py')
         ),
-        launch_arguments={'params_file': slam_params, 'use_sim_time': 'False'}.items(),
+        # slam_toolbox's argument is 'slam_params_file' ('params_file' was silently ignored -> defaults)
+        launch_arguments={'slam_params_file': slam_params, 'use_sim_time': 'False'}.items(),
         condition=IfCondition(LaunchConfiguration('slam'))
     )
 
@@ -69,7 +77,14 @@ def generate_launch_description():
 
     return LaunchDescription([
         slam_arg,
-        
+        esp32_transport_arg,
+        DeclareLaunchArgument('esp32_port', default_value='/dev/esp32',
+                              description='Serial device of the ESP32 (esp32_transport:=serial)'),
+        DeclareLaunchArgument('max_wheel_speed', default_value='1.0',
+                              description='Measured wheel speed (m/s) at PWM 255 - calibrate, see report'),
+        DeclareLaunchArgument('turn_gain', default_value='4.0',
+                              description='Skid-steer turning gain - calibrate, see report'),
+
         # 1. Start Robot Description (URDF + TF)
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
@@ -94,6 +109,10 @@ def generate_launch_description():
             executable='wifi_bridge_node',
             name='wifi_bridge',
             output='screen',
+            parameters=[{'transport': LaunchConfiguration('esp32_transport'),
+                         'serial_port': LaunchConfiguration('esp32_port'),
+                         'max_wheel_speed': ParameterValue(LaunchConfiguration('max_wheel_speed'), value_type=float),
+                         'turn_gain': ParameterValue(LaunchConfiguration('turn_gain'), value_type=float)}],
             remappings=[('/cmd_vel', '/cmd_vel_safe')]
         ),
 

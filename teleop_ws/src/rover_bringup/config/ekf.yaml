@@ -1,7 +1,9 @@
 # filepath: ~/teleop_ws/src/rover_bringup/config/ekf.yaml
 ekf_filter_node:
   ros__parameters:
-    frequency: 5.0
+    # 30 Hz: at 5 Hz the odom->base_footprint TF was up to 200 ms old, but Nav2's
+    # controller / collision monitor only accept 0.1 s (transform_tolerance) -> goals aborted.
+    frequency: 30.0
     two_d_mode: true
     publish_tf: true
 
