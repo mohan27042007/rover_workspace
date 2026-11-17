@@ -1,9 +1,9 @@
 /*
   esp32_rover_teleop.ino  -  FINAL teleop firmware for the rover
   ---------------------------------------------------------------
-  Hardware (this rover):
-    LEFT  driver (BTS7960/IBT-2): RPWM=GPIO25, LPWM=GPIO26
-    RIGHT driver (BTS7960/IBT-2): RPWM=GPIO19, LPWM=GPIO18
+  Hardware (this rover, as wired on the bench):
+    LEFT  driver (BTS7960/IBT-2): RPWM=GPIO19, LPWM=GPIO18
+    RIGHT driver (BTS7960/IBT-2): RPWM=GPIO25, LPWM=GPIO26
     Both drivers' R_EN + L_EN   : GPIO27 (driven HIGH here)
     VCC -> 3V3, GND common with motor-battery minus, B+/B- -> motor battery
 
@@ -30,11 +30,13 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-// ---------------- pins (this rover) ----------------
-#define L_RPWM_PIN 25
-#define L_LPWM_PIN 26
-#define R_RPWM_PIN 19
-#define R_LPWM_PIN 18
+// ---------------- pins (this rover, as actually wired) ----------------
+// Physical RIGHT driver board is on GPIO25/26, physical LEFT driver on GPIO19/18.
+// (Labels swapped vs the original wiring sheet - verified on the bench 2026-11.)
+#define L_RPWM_PIN 19
+#define L_LPWM_PIN 18
+#define R_RPWM_PIN 25
+#define R_LPWM_PIN 26
 #define EN_PIN     27
 
 // The Pi sends NEGATIVE PWM for forward (legacy convention) -> flip here.
