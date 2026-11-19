@@ -1171,3 +1171,34 @@ ros2 launch rover_bringup verify_odom.launch.py esp32_transport:=serial
 - Tidy-ups D, E, G, H when convenient.
 - Closed-loop wheel speed control (PID on the encoders in the ESP32) would replace the open-loop calibration
   and hold speed on sand — worth doing once the firmware is running.
+
+---
+
+## Decisions log / future ideas (keep for later)
+
+### Driving controls (agreed)
+- **Hold-to-move, not latch.** A single tap = ~1 s of motion (teleop keeps publishing for
+  `KEY_HOLD_TIMEOUT = 0.6 s`, then the ESP32 failsafe adds ~0.4 s). Holding the key keeps the
+  10 Hz command stream alive -> continuous motion. This is the deadman switch; a latching mode
+  would let a stuck key run the rover away, which is unacceptable without encoders/IMU.
+- **Direction changes need no extra dead time.** The ESP32 ramp decelerates 255 -> 0 in ~40 ms,
+  forces one tick at zero, then accelerates 0 -> 255 in ~160 ms (ACCEL_STEP 8 / DECEL_STEP 32
+  at 5 ms per tick). A `w` -> `d` reversal is therefore a ~200 ms S-curve, not a slam.
+  To soften it further, lower `ACCEL_STEP` (8 -> 4 = 320 ms) instead of adding a pause.
+
+### Turning (agreed for now)
+- Current behaviour is **tank turn / pivot in place** (left side one way, right side the other):
+  `L` in the bench sketch, and `a`/`d` through the Pi (`M255_-255` / `M-255_255`).
+- Pivoting at 100 % duty scrubs all four wheels sideways, draws the highest current of any
+  manoeuvre and heats the BTS7960s, so turn duty is deliberately reduced:
+  bench `L`/`R` = `TURN_PCT 70`; Pi `a`/`d` = launch arg `turn_gain:=1.5` (~73 % duty) instead of
+  the default 4.0 (which saturates to 255 = 100 % and makes the laptop `turn` value meaningless).
+
+### Future: arc turns with diagonal keys  (do AFTER odometry works)
+- Idea: `w`+`a` = gentle left arc, `w`+`d` = gentle right arc, instead of a full pivot.
+  Inner wheels keep turning forward, just slower -> no wheel scrub, less current, smoother video.
+- Deliberately deferred: with no encoders and no IMU fused yet, the rover cannot measure how far it
+  actually turned, so an arc command would be open-loop guesswork (same reason `turn_gain` is a
+  fudge factor today). Revisit once wheel odometry + EKF are trustworthy.
+- Needs: teleop that can publish linear and angular together (today one key at a time), and a
+  `turn_gain`/arc factor that has been measured, not guessed.
