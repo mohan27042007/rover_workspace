@@ -12,12 +12,12 @@
   Serial Monitor: 115200, line ending Both NL & CR.
 
   MENU
-    1  GPIO19 HIGH, 3 s     (left driver  RPWM)
-    2  GPIO18 HIGH, 3 s     (left driver  LPWM)
-    3  GPIO25 HIGH, 3 s     (right driver RPWM)
-    4  GPIO26 HIGH, 3 s     (right driver LPWM)
-    5  GPIO19+GPIO25 HIGH, 6 s   (both "RPWM" pins together)
-    6  GPIO18+GPIO26 HIGH, 6 s   (both "LPWM" pins together)
+    1  GPIO25 HIGH, 3 s     (left driver  RPWM)
+    2  GPIO26 HIGH, 3 s     (left driver  LPWM)
+    3  GPIO19 HIGH, 3 s     (right driver RPWM)
+    4  GPIO18 HIGH, 3 s     (right driver LPWM)
+    5  GPIO25+GPIO19 HIGH, 6 s   (both "RPWM" pins together)
+    6  GPIO26+GPIO18 HIGH, 6 s   (both "LPWM" pins together)
     0  stop now
     M<l>_<r>  passthrough (same as the real firmware) - only used to watch the
               "#rx:" echo and confirm what the Pi is actually sending.
@@ -34,10 +34,10 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-#define PIN_L_RPWM 19
-#define PIN_L_LPWM 18
-#define PIN_R_RPWM 25
-#define PIN_R_LPWM 26
+#define PIN_L_RPWM 25
+#define PIN_L_LPWM 26
+#define PIN_R_RPWM 19
+#define PIN_R_LPWM 18
 #define EN_PIN     27
 
 #define SERIAL_BAUD 115200
@@ -67,12 +67,12 @@ static void pulse(const uint8_t *pins, uint8_t n, const char *label, uint32_t ms
 static void menu() {
   Serial.println();
   Serial.println("# ---- MENU (wheels OFF the ground) ----");
-  Serial.println("# 1 = GPIO19 HIGH 3s   (left  RPWM)");
-  Serial.println("# 2 = GPIO18 HIGH 3s   (left  LPWM)");
-  Serial.println("# 3 = GPIO25 HIGH 3s   (right RPWM)");
-  Serial.println("# 4 = GPIO26 HIGH 3s   (right LPWM)");
-  Serial.println("# 5 = GPIO19+25 HIGH 6s");
-  Serial.println("# 6 = GPIO18+26 HIGH 6s");
+  Serial.println("# 1 = GPIO25 HIGH 3s   (left  RPWM)");
+  Serial.println("# 2 = GPIO26 HIGH 3s   (left  LPWM)");
+  Serial.println("# 3 = GPIO19 HIGH 3s   (right RPWM)");
+  Serial.println("# 4 = GPIO18 HIGH 3s   (right LPWM)");
+  Serial.println("# 5 = GPIO25+19 HIGH 6s");
+  Serial.println("# 6 = GPIO26+18 HIGH 6s");
   Serial.println("# 0 = stop");
   Serial.println("# M<l>_<r> = passthrough (echo only, see #rx:)");
   Serial.println("# -------------------------------------");
@@ -134,12 +134,12 @@ static void readSerial() {
         static const uint8_t p6[] = { PIN_L_LPWM, PIN_R_LPWM };
 
         switch (c) {
-          case '1': pulse(p1, 1, "GPIO19 (left RPWM)", 3000);  break;
-          case '2': pulse(p2, 1, "GPIO18 (left LPWM)", 3000);  break;
-          case '3': pulse(p3, 1, "GPIO25 (right RPWM)", 3000); break;
-          case '4': pulse(p4, 1, "GPIO26 (right LPWM)", 3000); break;
-          case '5': pulse(p5, 2, "GPIO19+25", 6000);           break;
-          case '6': pulse(p6, 2, "GPIO18+26", 6000);           break;
+          case '1': pulse(p1, 1, "GPIO25 (left RPWM)", 3000);  break;
+          case '2': pulse(p2, 1, "GPIO26 (left LPWM)", 3000);  break;
+          case '3': pulse(p3, 1, "GPIO19 (right RPWM)", 3000); break;
+          case '4': pulse(p4, 1, "GPIO18 (right LPWM)", 3000); break;
+          case '5': pulse(p5, 2, "GPIO25+19", 6000);           break;
+          case '6': pulse(p6, 2, "GPIO26+18", 6000);           break;
           case '0':
             allLow();
             motorsStopped = true;
