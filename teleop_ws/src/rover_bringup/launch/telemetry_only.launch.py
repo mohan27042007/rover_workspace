@@ -25,7 +25,10 @@ def generate_launch_description():
             description="ESP32 link: 'serial' (USB) or 'udp' (WiFi)"
         ),
         DeclareLaunchArgument('esp32_port', default_value='/dev/esp32'),
-        DeclareLaunchArgument('max_wheel_speed', default_value='1.0'),
+        # Empirical value for this rover: 0.5 m/s maps to PWM 255 (100 %).
+        # Below ~0.3 m/s the motors only whine, so the teleop keeps a floor there.
+        # Re-measure and update after the speed calibration in report.md.
+        DeclareLaunchArgument('max_wheel_speed', default_value='0.5'),
         DeclareLaunchArgument('turn_gain', default_value='4.0'),
 
         # 1. Robot description (URDF + TF) — no lidar needed for this

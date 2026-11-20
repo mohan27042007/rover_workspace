@@ -23,8 +23,8 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('esp32_port', default_value='/dev/esp32',
                               description='Serial device of the ESP32 (esp32_transport:=serial)'),
-        DeclareLaunchArgument('max_wheel_speed', default_value='1.0',
-                              description='Measured wheel speed (m/s) at PWM 255 - calibrate, see report'),
+        DeclareLaunchArgument('max_wheel_speed', default_value='0.5',
+                              description='Empirical: m/s at PWM 255 (0.5 drives this rover; recalibrate, see report)'),
         DeclareLaunchArgument('turn_gain', default_value='4.0',
                               description='Skid-steer turning gain - calibrate, see report'),
 
