@@ -1202,3 +1202,19 @@ ros2 launch rover_bringup verify_odom.launch.py esp32_transport:=serial
   fudge factor today). Revisit once wheel odometry + EKF are trustworthy.
 - Needs: teleop that can publish linear and angular together (today one key at a time), and a
   `turn_gain`/arc factor that has been measured, not guessed.
+
+---
+
+## Depth camera — handed off (Nov 2026)
+
+- An actual depth (RGB-D) camera is now available; it is **not** a stereo pair.
+- All depth-camera integration work is owned by the teammate: driver package
+  (realsense2_camera / depthai_ros_driver / zed_wrapper), topics, calibration,
+  and any point-cloud / obstacle pipeline that feeds perception_guard or SLAM.
+- The owner of this repo is focusing on rover bring-up and teleop testing; do not
+  block on depth-camera tasks.
+- The only camera-related file in this repo today is
+  `teleop_ws/src/rover_bringup/launch/camera.launch.py` (a v4l2 RGB-only node on
+  /dev/video2, 640x480 MJPG, 15 fps). The teammate will replace or extend this
+  with the depth driver; the rest of the stack (twist_mux, perception_guard,
+  wifi_bridge, EKF) does not depend on it.
