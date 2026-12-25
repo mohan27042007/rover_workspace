@@ -1,0 +1,45 @@
+# ==== Rover hardware parameters (esp32_bridge) ====
+# Write every number with a decimal point where shown (1320.0, not 1320).
+esp32_bridge:
+  ros__parameters:
+    baud: 115200
+    # EFFECTIVE track width. For skid-steer this is LARGER than the measured
+    # left-right wheel distance (tyres slip when turning). Calibrate: README step 5.
+    wheel_separation: 0.30
+    wheel_radius: 0.0425           # metres
+    ticks_per_rev: 1320.0          # encoder ticks per WHEEL revolution (counting A-channel edges)
+    max_wheel_speed: 0.60          # m/s the wheels reach at full PWM (measure, README step 5)
+    pwm_min: 60                    # lowest PWM that makes the rover start rolling/turning
+    kp: 150.0                      # speed PI (only with encoders)
+    ki: 300.0
+    cmd_timeout: 0.5               # s: stop if /cmd_vel goes quiet
+    max_linear: 0.40               # m/s safety clamp
+    max_angular: 1.5               # rad/s safety clamp
+    odom_frame: odom
+    base_frame: base_link
+    publish_tf: true
+
+frontier_explorer:
+  ros__parameters:
+    global_frame: map
+    robot_base_frame: base_link
+    min_frontier_size: 14
+    min_goal_distance: 0.4
+    size_weight: 0.5
+    blacklist_radius: 0.5
+    stuck_timeout: 25.0
+    goal_timeout: 120.0
+    free_threshold: 25
+    return_to_start: true
+    save_map_path: "~/maps/explored_map"
+    empty_checks_to_finish: 4
+
+rf2o_laser_odometry:
+  ros__parameters:
+    laser_scan_topic: /scan
+    odom_topic: /odom
+    publish_tf: true
+    base_frame_id: base_link
+    odom_frame_id: odom
+    init_pose_from_topic: ""
+    freq: 10.0

@@ -1,0 +1,171 @@
+# rover_autonomy: SLAM + Nav2 + autonomous exploration
+
+Hardware: Raspberry Pi 4 (Ubuntu 22.04 + ROS 2 Humble; Jazzy also handled), RPLidar,
+ESP32, 2x BTS7960, 4WD skid-steer.
+
+```
+                      Raspberry Pi 4
+ RPLidar --USB--> rplidar_node --/scan--> slam_toolbox --/map, map->odom--> Nav2
+                                     \--> rf2o (if no encoders) --odom->base_link
+ Nav2 --/cmd_vel--> esp32_bridge --USB serial "V l r"--> ESP32 --PWM--> BTS7960 x2
+                                <------ "E ticks ticks ms" ------
+ frontier_explorer: /map -> picks unexplored edge -> Nav2 goal -> repeat
+ Laptop (same Wi-Fi, same ROS_DOMAIN_ID): RViz only
+```
+
+---------------------------------------------------------------------------
+
+## STEP 0: Wiring and power (do not skip)
+
+| BTS7960 pin | LEFT driver (FL+RL) | RIGHT driver (FR+RR) |
+|---|---|---|
+| RPWM | GPIO 25 | GPIO 19 |
+| LPWM | GPIO 26 | GPIO 18 |
+| R_EN + L_EN | GPIO 27 | GPIO 27 (all four EN on one pin) |
+| VCC | ESP32 3V3 | ESP32 3V3 |
+| GND | ESP32 GND | ESP32 GND |
+
+| Encoder (rear motors) | RL motor -> ESP32 | RR motor -> ESP32 |
+|---|---|---|
+| C1 (A) | GPIO 32 | GPIO 13 |
+| C2 (B) | GPIO 33 | GPIO 14 |
+| VCC / 3V3 | 3V3 | 3V3 |
+| GND | GND | GND |
+
+* Power BTS7960 **VCC from the ESP32 3.3V pin**, not 5V. The module's input buffer
+  (74HC244) at 5V does not reliably read 3.3V signals; at 3.3V it does.
+* Each side: the 2 motors in parallel on M+ / M-. Motor battery to B+ / B-.
+* The Pi gets its **own 5V/3A buck converter**. Motor current spikes will otherwise
+  brown out the Pi mid-run and it reboots. Common GND everywhere.
+* ESP32 and RPLidar plug into the Pi's USB ports.
+* Encoders: power them from 3.3V (never 5V). Internal pull-ups are enabled in firmware;
+  add 4.7k from C1/C2 to 3V3 only if counts jump around while the wheel is still.
+
+## STEP 1: Flash the ESP32
+
+1. Open `firmware/rover_esp32/rover_esp32.ino` in Arduino IDE (board: ESP32 Dev Module).
+2. Edit the pin block if your wiring differs. Set `HAS_ENCODERS 1` only if you have encoders.
+3. Upload. Serial Monitor at 115200 should print `READY` and a stream of `E 0 0 ...` lines.
+4. **Wheels off the ground.** Type `P 120 120` and press Enter repeatedly. Both sides must spin
+   FORWARD (the command stops after 0.5 s; that's the watchdog). If a side runs backwards, flip
+   `L_MOTOR_INVERT`/`R_MOTOR_INVERT`. If you have encoders, ticks must INCREASE going
+   forward; otherwise flip `*_ENC_INVERT`.
+5. Close the Serial Monitor (the Pi needs the port).
+
+## STEP 2: Install on the Pi
+
+```bash
+sudo apt update
+sudo apt install -y python3-serial python3-numpy ros-humble-xacro \
+  ros-humble-robot-state-publisher ros-humble-slam-toolbox \
+  ros-humble-navigation2 ros-humble-nav2-bringup ros-humble-rplidar-ros \
+  ros-humble-teleop-twist-keyboard
+sudo usermod -aG dialout $USER     # serial port access, then LOG OUT and back in
+
+mkdir -p ~/rover_ws/src && cd ~/rover_ws/src
+# copy the rover_autonomy folder here
+git clone -b ros2 https://github.com/MAPIRlab/rf2o_laser_odometry.git   # only needed without encoders
+cd ~/rover_ws
+colcon build --symlink-install
+echo "source ~/rover_ws/install/setup.bash" >> ~/.bashrc
+echo "export ROS_DOMAIN_ID=7" >> ~/.bashrc          # same number on your laptop
+source ~/.bashrc
+```
+(Pi 4 RAM is tight for compiling rf2o. If the build gets killed, use
+`colcon build --symlink-install --parallel-workers 1`.)
+
+Find stable port names (they don't swap after a reboot, unlike ttyUSB0/1):
+```bash
+ls -l /dev/serial/by-id/
+```
+Use those full paths for `esp_port:=` and `lidar_port:=` in every command below.
+
+## STEP 3: Set your robot's numbers
+
+* `urdf/rover.urdf.xacro`: wheel radius, track, **lidar x/y/z from the centre of the
+  wheels at ground level**.
+* `config/nav2_params.yaml`: both `footprint:` lines = [[+L/2, +W/2], ...] of your rover's
+  outer size, plus ~2 cm.
+* `config/robot.yaml`: `wheel_radius`, `ticks_per_rev` (encoders only).
+* Rebuild after edits: `cd ~/rover_ws && colcon build --symlink-install`.
+
+## STEP 4: Test the hardware layer
+
+```bash
+ros2 launch rover_autonomy bringup.launch.py esp_port:=<esp> lidar_port:=<lidar>
+```
+Second terminal: `ros2 run teleop_twist_keyboard teleop_twist_keyboard`.
+* `i` forward, `j`/`l` turn in place. Check the directions are correct.
+* `ros2 topic hz /scan` should show 5-10 Hz. `ros2 topic hz /odom` should show 10 Hz.
+
+**Laptop RViz** (`rviz2`): Fixed Frame `odom`. Add: RobotModel (topic /robot_description),
+LaserScan (/scan; if no points show, set its Reliability to Best Effort), TF.
+Put a box 1 m **in front** of the rover. It must appear in front of the model in RViz. If it
+shows behind, set `laser_yaw` to `${pi}` in the xacro. If left/right are mirrored, set
+`'inverted': True` in bringup.launch.py.
+
+## STEP 5: Calibrate (this decides how well it navigates)
+
+1. **pwm_min**: with the bridge stopped, use Serial Monitor: `P 40 -40`, `P 50 -50`... and find
+   the lowest value where the rover **turns in place** on your floor. Turning needs more torque
+   than driving straight. Put it in `pwm_min` (add +5).
+2. **max_wheel_speed**: send `P 255 255` repeatedly for 2 s on the floor and measure the
+   distance, then max_wheel_speed = metres / seconds.
+3. **ticks_per_rev**: start the bridge-free Serial Monitor, mark one wheel, turn it by hand
+   exactly 10 turns forward and read how much the `E` count for that side went up. Divide by
+   10. Do both sides; they should match within a few %. Put it in `ticks_per_rev` (with `.0`).
+4. **wheel_separation**: spin in place 5 full turns with teleop and watch
+   `ros2 topic echo /odom`. New = old x (odom angle / real angle). Skid-steer usually lands
+   at 1.3-1.8x the measured track.
+
+## STEP 6: Live mapping + you give goals
+
+```bash
+ros2 launch rover_autonomy autonomy.launch.py esp_port:=<esp> lidar_port:=<lidar>
+```
+RViz on the laptop: Fixed Frame `map`. Add Map (/map), Map (/global_costmap/costmap,
+color scheme costmap), Path (/plan). Click **2D Goal Pose** anywhere and the rover plans and
+drives there while the map grows.
+
+## STEP 7: Full autonomous exploration
+
+```bash
+ros2 launch rover_autonomy autonomy.launch.py explore:=true esp_port:=<esp> lidar_port:=<lidar>
+```
+The rover drives to the edges of the unknown area until nothing is left. Then it saves
+`~/maps/explored_map.{posegraph,data,pgm,yaml}` and returns to where it started.
+In RViz add MarkerArray `/explore/frontiers` to see what it's going for.
+
+Save the map manually at any time:
+```bash
+mkdir -p ~/maps
+ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph "{filename: '$HOME/maps/home'}"
+ros2 run nav2_map_server map_saver_cli -f ~/maps/home
+```
+
+## STEP 8: Navigate later in a saved map
+
+Place the rover where it **started** mapping, facing the same way, then:
+```bash
+ros2 launch rover_autonomy autonomy.launch.py mode:=localization map:=~/maps/home esp_port:=<esp> lidar_port:=<lidar>
+```
+
+## Odometry source
+
+Default is wheel encoders (`HAS_ENCODERS 1`, `odom_source:=encoders`), so rf2o is not needed.
+No encoders? Flash with `HAS_ENCODERS 0` and add `odom_source:=laser` to every launch command.
+
+---------------------------------------------------------------------------
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Lidar timeout / no scan | wrong `lidar_baud`: A1/A2M8 = 115200, A2M12/A3 = 256000, C1 = 460800 |
+| Rover hums but doesn't turn | raise `pwm_min`; raise `rotate_to_heading_angular_vel` |
+| Map smears or doubles when turning | turn slower (`max_velocity` z in velocity_smoother to 0.8); laser odom fails with fast rotations |
+| "Timed out waiting for transform map->..." | SLAM not running yet or no /scan; check `ros2 run tf2_tools view_frames` |
+| Nav2 nodes fail to activate on Jazzy | check `ros2 topic echo /rosout` for the param name it complains about |
+| Laptop doesn't see topics | same `ROS_DOMAIN_ID`, same Wi-Fi, router not isolating clients |
+| Pi reboots when motors start | separate buck converter for the Pi (Step 0) |
+| Explorer finishes too early | lower `min_frontier_size`; explorer won't see past glass/mirrors |

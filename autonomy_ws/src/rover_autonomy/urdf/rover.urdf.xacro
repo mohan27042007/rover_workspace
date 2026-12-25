@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!-- Simple 4-wheel skid-steer rover. Only the TF tree matters for SLAM/Nav2:
+     base_link (on the ground, centre of the 4 wheels) -> laser                     -->
+<robot name="rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ============ MEASURE YOUR ROVER AND EDIT THESE (metres) ============ -->
+  <xacro:property name="body_length"  value="0.40"/>
+  <xacro:property name="body_width"   value="0.26"/>
+  <xacro:property name="body_height"  value="0.10"/>
+  <xacro:property name="wheel_radius" value="0.0425"/>
+  <xacro:property name="wheel_width"  value="0.04"/>
+  <xacro:property name="wheel_base"   value="0.25"/>  <!-- front axle to rear axle -->
+  <xacro:property name="track"        value="0.30"/>  <!-- left wheel centre to right wheel centre -->
+  <!-- Lidar position measured from base_link (ground, centre of the 4 wheels) -->
+  <xacro:property name="laser_x"   value="0.0"/>
+  <xacro:property name="laser_y"   value="0.0"/>
+  <xacro:property name="laser_z"   value="0.18"/>
+  <!-- If obstacles in FRONT of the rover appear BEHIND it in RViz, set this to ${pi} -->
+  <xacro:property name="laser_yaw" value="0.0"/>
+  <!-- =================================================================== -->
+
+  <link name="base_link"/>
+
+  <link name="chassis">
+    <visual>
+      <geometry><box size="${body_length} ${body_width} ${body_height}"/></geometry>
+      <material name="grey"><color rgba="0.4 0.4 0.4 1"/></material>
+    </visual>
+  </link>
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="0 0 ${wheel_radius + body_height/2}" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:macro name="wheel" params="name x y">
+    <link name="${name}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="black"><color rgba="0.05 0.05 0.05 1"/></material>
+      </visual>
+    </link>
+    <joint name="${name}_wheel_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_wheel"/>
+      <origin xyz="${x} ${y} ${wheel_radius}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel name="front_left"  x="${wheel_base/2}"  y="${track/2}"/>
+  <xacro:wheel name="front_right" x="${wheel_base/2}"  y="${-track/2}"/>
+  <xacro:wheel name="rear_left"   x="${-wheel_base/2}" y="${track/2}"/>
+  <xacro:wheel name="rear_right"  x="${-wheel_base/2}" y="${-track/2}"/>
+
+  <link name="laser">
+    <visual>
+      <geometry><cylinder radius="0.035" length="0.04"/></geometry>
+      <material name="red"><color rgba="0.8 0.1 0.1 1"/></material>
+    </visual>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="${laser_x} ${laser_y} ${laser_z}" rpy="0 0 ${laser_yaw}"/>
+  </joint>
+</robot>
