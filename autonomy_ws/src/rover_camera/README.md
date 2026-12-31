@@ -16,7 +16,8 @@ Ethernet cable.
 | `/camera/points_lite` | all valid points, every 4th pixel, in `base_link` | ≤ 12 Mbit/s |
 | `/camera/obstacles` | points 10–70 cm above the ground | small |
 | `/camera/drops` | points >10 cm below the ground (craters, edges) | small |
-| `/camera/camera/color/image_raw` | only with `enable_color:=true` | ~37 Mbit/s |
+| `/camera/camera/color/image_raw` | colour, on by default (`enable_color:=false` to switch off); stays on the camera Pi | ~37 Mbit/s if pulled over the cable |
+| `/camera/camera/color/image_raw/compressed` | the front view: JPEG q50, 424×240, 15 Hz, made by the driver **only while someone watches** | ~1 Mbit/s |
 | `/rear_camera/image/compressed` | rear Pi camera, JPEG 320×240, 10 Hz, **only while someone watches** | ~0.5 Mbit/s |
 
 DDS sends a topic only to machines that subscribe to it, so the brain Pi
@@ -94,7 +95,7 @@ few ms. Offline (competition) there is nothing to slew toward.
 ## Run
 
     ros2 launch rover_camera camera.launch.py                    # depth + IMU + clouds
-    ros2 launch rover_camera camera.launch.py enable_color:=true # also colour
+    ros2 launch rover_camera camera.launch.py enable_color:=false # no colour / front view
     ros2 launch rover_camera camera.launch.py link_ip:=''        # don't pin to the cable
 
 ## Rear camera (Raspberry Pi Camera v1.3)
