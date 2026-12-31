@@ -104,13 +104,17 @@ class DepthObstacles(Node):
     def on_depth(self, msg):
         if self.rays is None:
             return
-        if msg.encoding not in ('16UC1', 'mono16'):
+        if msg.encoding in ('16UC1', 'mono16'):        # D435i: millimetres
+            dtype, size, scale = '<u2', 2, self.depth_scale
+        elif msg.encoding == '32FC1':                   # Gazebo depth camera: metres
+            dtype, size, scale = '<f4', 4, 1.0
+        else:
             self.get_logger().warn(f'unexpected depth encoding {msg.encoding}', throttle_duration_sec=10.0)
             return
         t0 = time.perf_counter()
         s = self.stride
-        depth = np.frombuffer(msg.data, dtype='<u2').reshape(msg.height, msg.step // 2)[:, :msg.width]
-        z = depth[::s, ::s].astype(np.float32) * self.depth_scale
+        depth = np.frombuffer(msg.data, dtype=dtype).reshape(msg.height, msg.step // size)[:, :msg.width]
+        z = depth[::s, ::s].astype(np.float32) * scale
         rx, ry = self.rays
         if z.shape != rx.shape:          # camera_info and image disagree; wait for a fresh info
             self.info_key = None
