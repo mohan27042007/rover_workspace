@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+"""rover-usb-id /dev/ttyUSBn  ->  prints ROVER_DEV=esp32 | ROVER_DEV=lidar
+
+Run by udev (99-rover-usb.rules) when a USB serial device is plugged in.
+The ESP32 and the RPLIDAR use the SAME USB chip (CP2102, same serial number
+"0001"), so the brain can't tell them apart from their USB IDs. Instead it
+asks the device itself:
+  - the ESP32 firmware sends "E <l> <r> <ms>" lines 50 times a second
+  - the RPLIDAR answers its GET_INFO request with the bytes A5 5A
+Then it doesn't matter which USB port each cable is in.
+Standard library only (udev runs this as root). Never moves anything:
+the lidar motor stays off (DTR stays raised) and no command reaches the ESP32.
+"""
+import os, sys, termios, time, select
+
+def open_port(dev):
+    fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    a = termios.tcgetattr(fd)
+    a[0] = 0                                     # iflag: raw
+    a[1] = 0                                     # oflag: raw
+    a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+    a[3] = 0                                     # lflag: raw, no echo
+    a[4] = a[5] = termios.B115200
+    termios.tcsetattr(fd, termios.TCSANOW, a)
+    termios.tcflush(fd, termios.TCIOFLUSH)
+    return fd
+
+def read_for(fd, secs, stop=None):
+    data, end = b'', time.time() + secs
+    while time.time() < end:
+        r, _, _ = select.select([fd], [], [], 0.05)
+        if r:
+            try:
+                data += os.read(fd, 4096)
+            except BlockingIOError:
+                pass
+            if stop and stop(data):
+                break
+    return data
+
+def esp32_talking(data):
+    lines = data.split(b'\n')
+    return sum(l.startswith(b'E ') and len(l.split()) == 4 for l in lines) >= 3
+
+def main():
+    dev = sys.argv[1]
+    try:
+        fd = open_port(dev)
+    except OSError:
+        return
+    try:
+        for attempt in range(2):                 # a just-plugged ESP32 may still be booting
+            if esp32_talking(read_for(fd, 1.5, esp32_talking)):
+                print('ROVER_DEV=esp32')
+                return
+            os.write(fd, b'\xa5\x25')            # RPLIDAR: STOP (in case it was scanning)
+            time.sleep(0.05)
+            termios.tcflush(fd, termios.TCIFLUSH)
+            os.write(fd, b'\xa5\x50')            # RPLIDAR: GET_INFO
+            reply = read_for(fd, 0.6, lambda d: len(d) >= 7)
+            os.write(fd, b'\n')                  # an ESP32 drops these bytes as one bad line
+            if reply.startswith(b'\xa5\x5a'):
+                print('ROVER_DEV=lidar')
+                return
+    finally:
+        os.close(fd)
+
+if __name__ == '__main__':
+    main()

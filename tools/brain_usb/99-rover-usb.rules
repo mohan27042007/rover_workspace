@@ -1,0 +1,11 @@
+# Rover USB names: /dev/esp32 and /dev/lidar, whichever USB port they're in.
+# The ESP32 and the RPLIDAR have identical USB chips, so rover-usb-id asks
+# each device what it is (only once, when it's plugged in or the brain boots).
+# Installed by tools/brain_usb/install_usb_names.sh
+
+SUBSYSTEM=="tty", KERNEL=="ttyUSB*|ttyACM*", ACTION=="add", IMPORT{program}="/usr/local/bin/rover-usb-id /dev/%k"
+# later "change" events keep the answer instead of asking again
+SUBSYSTEM=="tty", KERNEL=="ttyUSB*|ttyACM*", ACTION=="change", IMPORT{db}="ROVER_DEV"
+
+SUBSYSTEM=="tty", ENV{ROVER_DEV}=="esp32", SYMLINK+="esp32", MODE="0666"
+SUBSYSTEM=="tty", ENV{ROVER_DEV}=="lidar", SYMLINK+="lidar", MODE="0666"

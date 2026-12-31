@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#1d2126"/>
+  <!-- arm + bucket -->
+  <path d="M30 70 L18 44" stroke="#d29922" stroke-width="7" stroke-linecap="round"/>
+  <path d="M8 40 L28 36 L24 50 Z" fill="#d29922"/>
+  <!-- body -->
+  <rect x="28" y="56" width="74" height="26" rx="6" fill="#2f81f7"/>
+  <rect x="70" y="42" width="22" height="16" rx="4" fill="#58a6ff"/>
+  <!-- wheels -->
+  <circle cx="42" cy="90" r="13" fill="#e8e8e8"/><circle cx="42" cy="90" r="5" fill="#1d2126"/>
+  <circle cx="88" cy="90" r="13" fill="#e8e8e8"/><circle cx="88" cy="90" r="5" fill="#1d2126"/>
+</svg>
