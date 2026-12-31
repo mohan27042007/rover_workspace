@@ -1,0 +1,95 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid (1 m)
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 10
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/Axes
+      Name: base_link
+      Enabled: true
+      Length: 0.3
+      Radius: 0.02
+      Reference Frame: base_link
+    - Class: rviz_default_plugins/PointCloud2
+      Name: points_lite (coloured by height)
+      Enabled: true
+      Topic:
+        Value: /camera/points_lite
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Color Transformer: AxisColor
+      Axis: Z
+      Style: Points
+      Size (Pixels): 3
+      Decay Time: 0
+    - Class: rviz_default_plugins/PointCloud2
+      Name: obstacles (red)
+      Enabled: true
+      Topic:
+        Value: /camera/obstacles
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Color Transformer: FlatColor
+      Color: 255; 40; 40
+      Style: Points
+      Size (Pixels): 5
+    - Class: rviz_default_plugins/PointCloud2
+      Name: drops (blue)
+      Enabled: true
+      Topic:
+        Value: /camera/drops
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Color Transformer: FlatColor
+      Color: 40; 120; 255
+      Style: Points
+      Size (Pixels): 5
+    - Class: rviz_default_plugins/Image
+      Name: depth image
+      Enabled: true
+      Topic:
+        Value: /camera/camera/depth/image_rect_raw
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: false
+      Min Value: 0
+      Max Value: 4000
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: base_link
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 4
+      Focal Point:
+        X: 1
+        Y: 0
+        Z: 0
+      Pitch: 0.6
+      Yaw: 3.4
+      Target Frame: <Fixed Frame>
+    Saved: ~
+Window Geometry:
+  Height: 900
+  Width: 1400

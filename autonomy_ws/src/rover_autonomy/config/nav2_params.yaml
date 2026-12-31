@@ -84,7 +84,7 @@ local_costmap:
       resolution: 0.05
       footprint: "[[0.22, 0.17], [0.22, -0.17], [-0.22, -0.17], [-0.22, 0.17]]"
       footprint_padding: 0.02
-      plugins: ["obstacle_layer", "inflation_layer"]
+      plugins: ["obstacle_layer", "camera_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: true
@@ -99,6 +99,40 @@ local_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 3.0
           obstacle_min_range: 0.0
+      # Depth camera (camera Pi -> cable). Its OWN layer, so the lidar (head ~37 cm
+      # up, beams pass over low rocks and craters) cannot clear what the camera marks.
+      # Clouds are already in base_link, made by rover_camera/depth_obstacles.
+      camera_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: camera_obstacles camera_drops camera_clear
+        camera_obstacles:            # 10-70 cm above the floor
+          topic: /camera/obstacles
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_drops:                # floor >10 cm lower than expected: crater, edge
+          topic: /camera/drops
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: -5.0
+          max_obstacle_height: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_clear:                # every point incl. floor: erases what is gone
+          topic: /camera/points_lite
+          data_type: "PointCloud2"
+          marking: false
+          clearing: true
+          min_obstacle_height: -5.0
+          max_obstacle_height: 2.0
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
@@ -118,7 +152,7 @@ global_costmap:
       footprint_padding: 0.02
       resolution: 0.05
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "camera_layer", "inflation_layer"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: true
@@ -136,6 +170,40 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 3.5
           obstacle_min_range: 0.0
+      # Depth camera (camera Pi -> cable). Its OWN layer, so the lidar (head ~37 cm
+      # up, beams pass over low rocks and craters) cannot clear what the camera marks.
+      # Clouds are already in base_link, made by rover_camera/depth_obstacles.
+      camera_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: camera_obstacles camera_drops camera_clear
+        camera_obstacles:            # 10-70 cm above the floor
+          topic: /camera/obstacles
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_drops:                # floor >10 cm lower than expected: crater, edge
+          topic: /camera/drops
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: -5.0
+          max_obstacle_height: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_clear:                # every point incl. floor: erases what is gone
+          topic: /camera/points_lite
+          data_type: "PointCloud2"
+          marking: false
+          clearing: true
+          min_obstacle_height: -5.0
+          max_obstacle_height: 2.0
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
