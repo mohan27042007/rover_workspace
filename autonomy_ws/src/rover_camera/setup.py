@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'depth_obstacles = rover_camera.depth_obstacles:main',
             'calibrate_floor = rover_camera.calibrate_floor:main',
+            'rear_camera = rover_camera.rear_camera:main',
         ],
     },
 )

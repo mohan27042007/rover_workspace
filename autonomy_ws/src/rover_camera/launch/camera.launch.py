@@ -1,4 +1,4 @@
-"""Camera Pi: RealSense D435i driver + depth_obstacles.
+"""Camera Pi: RealSense D435i driver + depth_obstacles + rear Pi camera.
 
     ros2 launch rover_camera camera.launch.py
     ros2 launch rover_camera camera.launch.py enable_color:=true
@@ -102,6 +102,8 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_color', default_value='false'),
         DeclareLaunchArgument('obstacles', default_value='true',
                               description='also run depth_obstacles'),
+        DeclareLaunchArgument('rear_camera', default_value='true',
+                              description='also run the Pi camera node (only captures while watched)'),
         OpaqueFunction(function=pin_to_link),
         OpaqueFunction(function=mount_tf),
         Node(
@@ -116,6 +118,13 @@ def generate_launch_description():
             namespace='camera', name='depth_obstacles', output='screen',
             parameters=[os.path.join(share, 'config', 'depth_obstacles.yaml')],
             condition=IfCondition(LaunchConfiguration('obstacles')),
+            respawn=True, respawn_delay=3.0,
+        ),
+        Node(
+            package='rover_camera', executable='rear_camera',
+            namespace='rear_camera', name='rear_camera', output='screen',
+            parameters=[os.path.join(share, 'config', 'rear_camera.yaml')],
+            condition=IfCondition(LaunchConfiguration('rear_camera')),
             respawn=True, respawn_delay=3.0,
         ),
     ])
