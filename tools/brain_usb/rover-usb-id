@@ -6,7 +6,8 @@ The ESP32 and the RPLIDAR use the SAME USB chip (CP2102, same serial number
 "0001"), so the brain can't tell them apart from their USB IDs. Instead it
 asks the device itself:
   - the ESP32 firmware sends "E <l> <r> <ms>" lines 50 times a second
-  - the RPLIDAR answers its GET_INFO request with the bytes A5 5A
+  - the RPLIDAR answers its GET_INFO request with the bytes A5 5A (not
+    always), and otherwise it is the CP2102 that is not the ESP32
 Then it doesn't matter which USB port each cable is in.
 Standard library only (udev runs this as root). Never moves anything:
 the lidar motor stays off (DTR stays raised) and no command reaches the ESP32.
@@ -42,28 +43,58 @@ def esp32_talking(data):
     lines = data.split(b'\n')
     return sum(l.startswith(b'E ') and len(l.split()) == 4 for l in lines) >= 3
 
+INFO_REPLY = b'\xa5\x5a\x14\x00\x00\x00\x04'   # RPLIDAR's GET_INFO answer header
+
+def ask(fd):
+    """One try on an open port: 'esp32', 'lidar' or None."""
+    # A just-plugged ESP32 is still booting, and opening the port can
+    # restart it: it needs ~1-2 s before its first line (2026-12-31 a
+    # replugged ESP32 got no name with 2 x 1.5 s).
+    if esp32_talking(read_for(fd, 2.5, esp32_talking)):
+        return 'esp32'
+    for _ in range(1):
+        os.write(fd, b'\xa5\x25')                # RPLIDAR: STOP (in case it was scanning)
+        time.sleep(0.15)                         # let any scan data still on its way arrive
+        termios.tcflush(fd, termios.TCIFLUSH)
+        os.write(fd, b'\xa5\x50')                # RPLIDAR: GET_INFO
+        reply = read_for(fd, 0.6, lambda d: INFO_REPLY in d)
+        os.write(fd, b'\n')                      # an ESP32 drops these bytes as one bad line
+        if INFO_REPLY in reply:                  # anywhere: leftover scan bytes may come first
+            return 'lidar'
+    return None
+
 def main():
     dev = sys.argv[1]
-    try:
-        fd = open_port(dev)
-    except OSError:
-        return
-    try:
-        for attempt in range(2):                 # a just-plugged ESP32 may still be booting
-            if esp32_talking(read_for(fd, 1.5, esp32_talking)):
-                print('ROVER_DEV=esp32')
-                return
-            os.write(fd, b'\xa5\x25')            # RPLIDAR: STOP (in case it was scanning)
-            time.sleep(0.05)
-            termios.tcflush(fd, termios.TCIFLUSH)
-            os.write(fd, b'\xa5\x50')            # RPLIDAR: GET_INFO
-            reply = read_for(fd, 0.6, lambda d: len(d) >= 7)
-            os.write(fd, b'\n')                  # an ESP32 drops these bytes as one bad line
-            if reply.startswith(b'\xa5\x5a'):
-                print('ROVER_DEV=lidar')
-                return
-    finally:
-        os.close(fd)
+    # Reopening the port between tries helps: on 2026-12-31 the lidar didn't
+    # answer 3 queries on one opening, then answered at once when reopened.
+    for attempt in range(3):
+        try:
+            fd = open_port(dev)
+        except OSError:
+            return
+        try:
+            what = ask(fd)
+        finally:
+            os.close(fd)
+        if what:
+            print('ROVER_DEV=' + what)
+            return
+        time.sleep(0.3)
+    # The lidar's GET_INFO answer is unreliable (3 of 5 on 2026-12-31), but
+    # the ESP32 always talks. The rover has exactly two CP2102 chips, so a
+    # CP2102 that never sounded like the ESP32 in ~10 s is the lidar.
+    if usb_id(dev) == ('10c4', 'ea60'):
+        print('ROVER_DEV=lidar')
+
+def usb_id(dev):
+    """(vendor, product) of the USB device behind /dev/ttyUSBn, or None."""
+    p = os.path.realpath('/sys/class/tty/%s/device' % os.path.basename(dev))
+    while p != '/':
+        try:
+            return (open(p + '/idVendor').read().strip(), open(p + '/idProduct').read().strip())
+        except OSError:
+            p = os.path.dirname(p)
+    return None
 
 if __name__ == '__main__':
     main()
