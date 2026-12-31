@@ -45,6 +45,9 @@ def generate_launch_description():
                               description='A1/A2M8: 115200, A2M12/A3/C1: 256000/460800 (check your model)'),
         DeclareLaunchArgument('odom_source', default_value='encoders',
                               description="'encoders' (wheel encoders on ESP32) or 'laser' (rf2o)"),
+        DeclareLaunchArgument('odom_tf', default_value='true',
+                              description="false = esp32_bridge publishes /odom but not the "
+                                          "odom->base_link TF (the EKF does; travel.launch.py)"),
 
         Node(
             package='robot_state_publisher', executable='robot_state_publisher',
@@ -70,6 +73,7 @@ def generate_launch_description():
             parameters=[robot_yaml, {
                 'port': LaunchConfiguration('esp_port'),
                 'use_encoders': ParameterValue(use_encoders, value_type=bool),
+                'publish_tf': ParameterValue(LaunchConfiguration('odom_tf'), value_type=bool),
             }],
         ),
 

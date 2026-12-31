@@ -1,0 +1,79 @@
+# The CAT arena for travel autonomy. Same frame as the PDF drawing and rover_sim:
+# origin = the arena's bottom-left corner as the PDF draws it, x to the right along
+# the 9 m side, y up the drawing along the 5 m side (PDF Y measured down: y = 5 - Y).
+#
+#   y=5 +--------+--------------------------------+--------+
+#       | START  |                                |        |
+#   y=3 +--------+                                |        |
+#       |  gap   |         OBSTACLE zone          | EXCAV- |
+# y=1.5 +--------+                                | ATION  |
+#       | CONSTR.|                                |        |
+#   y=0 +--------+--------------------------------+--------+
+#      x=0      x=2                             x=7.5     x=9
+#
+# Only the arena's outline and the zones are written here: no rock or crater
+# positions (the rules forbid pre-programming them; the rover finds them itself).
+
+arena_frame:
+  ros__parameters:
+    length: 9.0
+    width: 5.0
+    # Map cells this close to the arena edge are no-go, so the rover keeps off the walls
+    # (-50 per ram). Before the lock-in, RC the rover at least 0.75 m away from the
+    # starting zone's two walls (allowed: RC inside the starting zone).
+    edge_keepout: 0.10
+    # The planner charges cost at the rover's CENTRE. Turning on the spot sweeps a circle
+    # of 0.54 m (half the body's diagonal), and the position estimate drifts by up to
+    # ~0.3-0.4 m over a run: so the centre is near-no-go (edge_soft_max of 100, not
+    # lethal) within edge_hard_band of a wall, the cost then falls to 0 at
+    # edge_soft_band. The planner keeps ~1 m off the walls unless there is no other way.
+    edge_hard_band: 0.75
+    edge_soft_band: 1.2
+    edge_soft_max: 95
+    resolution: 0.05
+    # Start pose in the arena frame [x m, y m, heading rad], given once localisation
+    # is "locked in" inside the starting zone. [0.0] = not given: wait for RViz
+    # "2D Pose Estimate" (/initialpose). travel.launch.py start_pose:=x,y,yaw sets it.
+    start_pose: [0.0]
+
+arena_filter:
+  ros__parameters:
+    length: 9.0
+    width: 5.0
+    # Sensor points closer than this to the arena edge (or outside it) are thrown away
+    # before Nav2 sees them, so walls and anything beyond them are never used for
+    # avoidance (rules). Also covers a few cm of localisation error.
+    inside_margin: 0.15
+
+travel_mission:
+  ros__parameters:
+    start_zone: [0.0, 3.0, 2.0, 5.0]            # x_min, y_min, x_max, y_max
+    construction_zone: [0.0, 0.0, 2.0, 1.5]
+    excavation_zone: [7.5, 0.0, 9.0, 5.0]
+    # Candidate stopping spots in the excavation zone: base_link at x = 7.5 + each depth,
+    # y every excavation_y_step between excavation_y_range, facing back toward the start
+    # (heading pi): the bucket (rear) points into the zone, the way home is ahead.
+    excavation_depths: [0.7, 0.5]
+    excavation_y_range: [0.75, 4.25]
+    excavation_y_step: 0.25
+    # Candidate dump poses at the berm target (centre 1.0, 0.75; 1.25 x 0.9 m), rear over
+    # the berm [x, y, heading, ...]: from above (facing up the map), then from the right
+    # (facing right). All >= 0.35 m inside the construction zone (0..2 x 0..1.5), so the
+    # rover is in the zone even with the position drift of a whole run.
+    dump_poses: [1.0, 1.1, 1.5708,  0.8, 1.1, 1.5708,  1.2, 1.1, 1.5708,
+                 1.65, 0.8, 0.0,  1.65, 1.0, 0.0,  1.65, 0.6, 0.0]
+    # Every spot is checked against the rover's own costmap (what its sensors found so
+    # far): the circle it sweeps turning on the spot + spot_margin must be clear, else
+    # the spot is skipped. Of the
+    # clear ones the mission takes the cheapest (away from rocks, craters and walls,
+    # short drive), and re-checks it while driving.
+    spot_margin: 0.15
+    look_around: true         # one slow turn on the spot at the start (camera sees all round)
+    look_back: 0.6            # first stop this far short of the excavation zone, facing in,
+                              # so the camera maps the zone before a spot is chosen (0 = off)
+    dig_seconds: 5.0          # stand-in for excavation until the arm is automated
+    goal_timeout: 150.0       # seconds per Nav2 goal before trying the next spot
+    run_timeout: 540.0        # whole mission; a prelim run is 10 min
+    # false = wait for "ros2 service call /travel_mission/start std_srvs/srv/Trigger"
+    # (announce "hands free" to the judges, then call it)
+    autostart: true

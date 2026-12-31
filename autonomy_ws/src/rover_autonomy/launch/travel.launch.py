@@ -1,0 +1,99 @@
+"""Travel autonomy for the CAT arena: start zone -> excavation zone -> construction zone.
+
+Real rover (brain Pi; the camera Pi runs the D435i and depth_obstacles as usual):
+    ros2 launch rover_autonomy travel.launch.py start_pose:=1.0,4.0,0.0
+    ros2 launch rover_autonomy travel.launch.py autostart:=false    # then give the
+        start pose with RViz "2D Pose Estimate" and, hands off, call
+        ros2 service call /travel_mission/start std_srvs/srv/Trigger
+
+Simulation: ros2 launch rover_sim sim.launch.py autonomy:=true   (includes this file)
+
+What runs:
+    bringup        esp32_bridge (wheel odometry, NO odom TF), lidar, robot_state_publisher
+    gyro_bias      D435i gyro with its bias measured (while still) and removed
+    ekf            odom -> base_link from wheel speed + that gyro (config/ekf.yaml)
+    arena_frame    map -> odom from the start pose, arena outline on /map
+    arena_filter   sensors -> *_arena topics with everything at/outside the edge removed
+    Nav2           config/nav2_travel.yaml + config/travel_bt.xml
+    travel_mission the mission (config/arena.yaml)
+No SLAM and nothing from the walls: localisation = start pose + odometry.
+"""
+import os
+import tempfile
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def setup(context):
+    def arg(name):
+        return LaunchConfiguration(name).perform(context).strip()
+
+    pkg = get_package_share_directory('rover_autonomy')
+    cfg = lambda name: os.path.join(pkg, 'config', name)
+    sim = arg('use_sim_time').lower() == 'true'
+    sim_time = {'use_sim_time': sim}
+
+    with open(cfg('nav2_travel.yaml')) as f:
+        nav = f.read().replace('USE_SIM_TIME', 'true' if sim else 'false')
+    nav = nav.replace('TRAVEL_BT_XML', cfg('travel_bt.xml'))
+    nav_params = os.path.join(tempfile.gettempdir(), 'rover_nav2_travel.yaml')
+    with open(nav_params, 'w') as f:
+        f.write(nav)
+
+    frame_params = [cfg('arena.yaml'), sim_time]
+    if arg('start_pose'):
+        start = [float(v) for v in arg('start_pose').split(',')]
+        if len(start) != 3:
+            raise RuntimeError('start_pose:= needs x,y,heading (metres, metres, radians)')
+        frame_params.append({'start_pose': start})
+
+    actions = []
+    if arg('bringup').lower() == 'true':
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'bringup.launch.py')),
+            launch_arguments={'esp_port': arg('esp_port'), 'lidar_port': arg('lidar_port'),
+                              'odom_tf': 'false'}.items()))
+    actions += [
+        Node(package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
+             output='screen', parameters=[sim_time]),
+        Node(package='robot_localization', executable='ekf_node', name='ekf_filter_node',
+             output='log', parameters=[cfg('ekf.yaml'), sim_time]),
+        Node(package='rover_autonomy', executable='arena_frame', name='arena_frame',
+             output='screen', parameters=frame_params),
+        Node(package='rover_autonomy', executable='arena_filter', name='arena_filter',
+             output='screen', parameters=[cfg('arena.yaml'), sim_time]),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'nav2.launch.py')),
+            launch_arguments={'params_file': nav_params,
+                              'use_sim_time': 'true' if sim else 'false'}.items()),
+    ]
+    if arg('mission').lower() == 'true':
+        actions.append(Node(
+            package='rover_autonomy', executable='travel_mission', name='travel_mission',
+            output='screen',
+            parameters=[cfg('arena.yaml'), sim_time,
+                        {'autostart': arg('autostart').lower() == 'true'}]))
+    return actions
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('start_pose', default_value='',
+                              description="x,y,heading in the arena frame; '' = wait for "
+                                          "RViz 2D Pose Estimate (/initialpose)"),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='false = wait for /travel_mission/start'),
+        DeclareLaunchArgument('mission', default_value='true',
+                              description='false = everything but the mission (click goals in RViz)'),
+        DeclareLaunchArgument('bringup', default_value='true',
+                              description='start esp32_bridge + lidar (false in the simulation)'),
+        DeclareLaunchArgument('esp_port', default_value='/dev/esp32'),
+        DeclareLaunchArgument('lidar_port', default_value='/dev/lidar'),
+        DeclareLaunchArgument('use_sim_time', default_value='false'),
+        OpaqueFunction(function=setup),
+    ])

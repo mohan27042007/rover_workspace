@@ -1,0 +1,7 @@
+# Wheel odometry TF odom -> base_link from Gazebo's DiffDrive. Bridged only when the
+# travel autonomy (its EKF publishes odom -> base_link instead) is NOT running.
+- ros_topic_name: /tf
+  gz_topic_name: /tf_gz
+  ros_type_name: tf2_msgs/msg/TFMessage
+  gz_type_name: gz.msgs.Pose_V
+  direction: GZ_TO_ROS

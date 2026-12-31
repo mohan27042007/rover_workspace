@@ -1,0 +1,42 @@
+# robot_localization EKF: publishes odom -> base_link for travel autonomy.
+#
+# Speed comes from the wheels, turning from the D435i gyro. The wheels' own heading is
+# NOT used: a skid-steer rover slides sideways when it turns (in the sim, 0.8 rad/s
+# asked gave 0.3 rad/s real while wheel odometry claimed 0.8), so wheel yaw is wrong
+# by a lot after every turn. The gyro measures the real turn.
+#
+# When this runs, esp32_bridge must NOT publish its own odom -> base_link
+# (travel.launch.py passes publish_tf:=false to it; the sim drops its wheel TF).
+ekf_filter_node:
+  ros__parameters:
+    use_sim_time: false
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    publish_tf: true
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # wheels: forward speed only; sideways speed 0 (a wheeled rover can't strafe)
+    odom0: /odom
+    #              x      y      z      roll   pitch  yaw
+    #              vx     vy     vz     vroll  vpitch vyaw
+    #              ax     ay     az
+    odom0_config: [false, false, false, false, false, false,
+                   true,  true,  false, false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 10
+
+    # D435i gyro with its bias removed by gyro_bias (camera_gyro_optical_frame, tilted
+    # down): the EKF turns it into base_link with TF, so all three rates are given and
+    # two_d_mode keeps only yaw.
+    imu0: /imu/gyro
+    imu0_config: [false, false, false, false, false, false,
+                  false, false, false, true,  true,  true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_queue_size: 20
+    imu0_remove_gravitational_acceleration: false

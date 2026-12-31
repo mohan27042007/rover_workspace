@@ -17,11 +17,7 @@
   ros_type_name: nav_msgs/msg/Odometry
   gz_type_name: gz.msgs.Odometry
   direction: GZ_TO_ROS
-- ros_topic_name: /tf
-  gz_topic_name: /tf_gz
-  ros_type_name: tf2_msgs/msg/TFMessage
-  gz_type_name: gz.msgs.Pose_V
-  direction: GZ_TO_ROS
+# (odom -> base_link from the wheels: config/bridge_wheel_tf.yaml, only without the EKF)
 
 # lidar (brain Pi on the real rover)
 - ros_topic_name: /scan

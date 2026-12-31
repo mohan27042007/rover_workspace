@@ -32,6 +32,58 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 Each launch prints the seed and start pose and writes the world and `layout.yaml`
 (true positions of everything) to `~/.ros/rover_sim/run/`.
 
+## Travel autonomy in the sim
+
+```bash
+ros2 launch rover_sim sim.launch.py autonomy:=true            # random field
+ros2 launch rover_sim sim.launch.py autonomy:=true seed:=3    # a field again
+ros2 launch rover_sim sim.launch.py autonomy:=true layout:=pdf
+```
+
+This runs the REAL travel stack (`rover_autonomy/launch/travel.launch.py`, the same
+files the rover uses) on the simulated rover:
+
+1. the arena frame locks in at the start pose (on the real rover: after the RC lock-in,
+   at least 0.75 m from the starting zone's walls)
+2. the gyro bias is measured while the rover stands still
+3. one slow turn on the spot, so the (front-only) camera has seen all round the start
+4. it drives into the excavation zone, stops facing back toward the start (bucket into
+   the zone), "digs" 5 s, then drives to the berm target in the construction zone,
+   avoiding the rocks and craters its camera finds on the way
+
+How it drives: the Smac lattice planner plans with the rover's real rectangle and
+skid-steer moves (straight runs joined by turns on the spot: a skid-steer rover slides
+sideways on arcs, which the wheels cannot measure). The centre keeps ~1 m off the
+walls. Each stopping spot is picked from a list against what the rover has found so
+far (its whole turning circle must be clear) and re-checked while driving.
+
+Before each excavation stop it halts 0.6 m short of the zone facing in, so the camera
+maps the zone first.
+
+Last check (2027-01-01, 12 fields: the PDF's + seeds 1-11): 10 reached both zones, 6
+of them clean (250), 3 with one or two rock touches; seeds 1 and 7 (the tightest) did
+not finish. Known limits:
+- The position estimate drifts 0.1-0.4 m over a run (wheel slip; heading stays within
+  a few degrees thanks to the gyro). The rover is 0.78 m wide and needs gaps of about
+  1.3 m to pass reliably. The PDF's field leaves 1.9 m; random fields with 1.0-1.2 m
+  gaps end in a rock touch or the rover waiting (it stays put rather than squeeze).
+- Shallow craters (15 cm) are flagged only from close by: the camera marks ground more
+  than drop_z = 10 cm below the floor, and from far off it cannot see that deep into a
+  shallow bowl. The PDF field's crater at (8.49, 2.34), inside the excavation zone next
+  to the wall, is never marked: the rover turns beside it, slides in, and loses its
+  position. A steeper camera tilt should see into craters better: re-check once the
+  real tilt is measured (rover_camera/config/depth_obstacles.yaml, cam_pitch_deg).
+  `drop_z:=-0.06` tries a lower threshold in the sim (it did not fix this crater).
+
+A judge (`mission_judge`, checking only) scores the run against the true layout like
+the PDF does: rock hit -30, crater crossed -30, arena edge crossed -50 (a wall ram),
+travel autonomy +250. It prints the result at the end and saves `judge.yaml` next to
+`layout.yaml`. It also reports how far the rover's own position estimate was from the
+truth. RViz shows the costmap (what the rover has found), the planned path and the
+rover's footprint; the grey true rocks and brown true craters are drawing only.
+
+`mission:=false` runs everything but the mission: give goals with RViz "2D Goal Pose".
+
 ## The arena (from the PDF)
 
 Arena frame = ROS `map` = Gazebo world: origin at the arena's **bottom-left corner**
@@ -56,7 +108,8 @@ x = X, y = 5 - Y.)
 - Every random field is checked: the rover (0.78 m wide) can still get from the starting
   zone to the excavation zone and back to the construction zone, and the straight line
   across is blocked, so it has to steer (the PDF's "slalom").
-- The rover starts at a random position **and heading** inside the starting zone.
+- The rover starts at a random position **and heading** inside the starting zone, at
+  least 0.75 m from its two walls (where the operator RCs it before the lock-in).
 - The coloured zone markings are visible in Gazebo and RViz but **not** to the rover's
   sensors (Gazebo visibility flags).
 

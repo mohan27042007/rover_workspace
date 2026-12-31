@@ -5,6 +5,7 @@
     ros2 launch rover_sim sim.launch.py layout:=pdf          # the field drawn in the PDF
     ros2 launch rover_sim sim.launch.py start:=1.0,4.0,0.0   # start at x, y (m), heading (rad)
     ros2 launch rover_sim sim.launch.py gui:=false rviz:=false   # headless (tests)
+    ros2 launch rover_sim sim.launch.py autonomy:=true       # TRAVEL AUTONOMY + judge
 
 Drive it by hand (another terminal):
     ros2 run teleop_twist_keyboard teleop_twist_keyboard
@@ -23,8 +24,9 @@ import time
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, LogInfo,
-                            OpaqueFunction, RegisterEventHandler)
+from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, IncludeLaunchDescription,
+                            LogInfo, OpaqueFunction, RegisterEventHandler)
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.substitutions import Command, LaunchConfiguration
@@ -102,13 +104,32 @@ def setup(context):
         tf('camera_color_optical_tf', 'camera_link', 'camera_color_optical_frame', **optical),
         tf('camera_gyro_optical_tf', 'camera_link', 'camera_gyro_optical_frame', **optical),
         Node(package='rover_camera', executable='depth_obstacles', name='depth_obstacles',
-             namespace='camera', output='screen', parameters=[cam_yaml, sim_time]),
+             namespace='camera', output='screen',
+             parameters=[cam_yaml, sim_time] + ([{'drop_z': float(arg('drop_z'))}] if arg('drop_z') else [])),
         Node(package='rover_sim', executable='arena_markers', output='log',
              parameters=[{'layout_file': os.path.join(out, 'layout.yaml') if arg('show_truth') == 'true' else '',
                           **sim_time}]),
     ]
-    if arg('known_start').lower() == 'true':
-        actions.append(tf('map_to_odom_start', 'map', 'odom', sx, sy, 0.0, yaw=syaw))
+    if arg('autonomy').lower() == 'true':
+        # The real travel stack, unchanged: EKF (odom -> base_link), arena frame locked in at
+        # the start pose (on the real rover you give this pose after the RC lock-in), arena
+        # filter, Nav2, mission. Plus a judge that scores the run against the true layout.
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory('rover_autonomy'), 'launch', 'travel.launch.py')),
+            launch_arguments={'use_sim_time': 'true', 'bringup': 'false',
+                              'start_pose': f'{sx},{sy},{syaw}',
+                              'mission': arg('mission'), 'autostart': 'true'}.items()))
+        actions.append(Node(package='rover_sim', executable='mission_judge', output='screen',
+                            parameters=[{'layout_file': os.path.join(out, 'layout.yaml'), **sim_time}]))
+    else:
+        # plain driving: wheel odometry is odom -> base_link
+        actions.append(Node(package='ros_gz_bridge', executable='parameter_bridge',
+                            name='gz_bridge_wheel_tf', output='log',
+                            parameters=[{'config_file': os.path.join(pkg, 'config', 'bridge_wheel_tf.yaml'),
+                                         **sim_time}]))
+        if arg('known_start').lower() == 'true':
+            actions.append(tf('map_to_odom_start', 'map', 'odom', sx, sy, 0.0, yaw=syaw))
     if arg('rviz').lower() == 'true':
         actions.append(Node(package='rviz2', executable='rviz2', output='log',
                             arguments=['-d', os.path.join(pkg, 'rviz', 'sim.rviz')], parameters=[sim_time]))
@@ -123,8 +144,15 @@ def generate_launch_description():
                               description="'random' (inside the starting zone) or x,y,yaw"),
         DeclareLaunchArgument('gui', default_value='true', description='Gazebo window'),
         DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument('autonomy', default_value='false',
+                              description='true = run the travel autonomy (rover_autonomy travel.launch.py) + judge'),
+        DeclareLaunchArgument('mission', default_value='true',
+                              description="with autonomy:=true: false = no mission, click goals in RViz"),
         DeclareLaunchArgument('known_start', default_value='true',
                               description='publish map->odom at the true start pose'),
+        DeclareLaunchArgument('drop_z', default_value='',
+                              description='override the camera crater threshold (m, e.g. -0.06); '
+                                          'empty = rover_camera/config/depth_obstacles.yaml'),
         DeclareLaunchArgument('show_truth', default_value='true',
                               description='draw the true rocks/craters in RViz (checking only)'),
         DeclareLaunchArgument('out_dir', default_value='~/.ros/rover_sim/run'),

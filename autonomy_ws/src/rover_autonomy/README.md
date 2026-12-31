@@ -150,6 +150,24 @@ Place the rover where it **started** mapping, facing the same way, then:
 ros2 launch rover_autonomy autonomy.launch.py mode:=localization map:=~/maps/home esp_port:=<esp> lidar_port:=<lidar>
 ```
 
+## Competition: travel autonomy (`travel.launch.py`)
+
+No SLAM and no walls (the rules forbid navigating by the walls): the arena frame is
+fixed once at the start ("lock-in"), heading comes from the D435i gyro (bias measured
+while the rover stands still), position from the rear wheel encoders, and rocks and
+craters from the camera on the way. Try it in the sim first:
+`ros2 launch rover_sim sim.launch.py autonomy:=true` (see rover_sim/README.md).
+
+On the rover, after the RC lock-in in the starting zone (centre at least 0.75 m from
+its walls), with the pose in the arena frame (origin = bottom-left corner of the PDF
+drawing, x along the 9 m side, heading in radians, 0 = facing the excavation side):
+```bash
+ros2 launch rover_autonomy travel.launch.py start_pose:=1.0,4.0,0.0 autostart:=false
+ros2 service call /travel_mission/start std_srvs/srv/Trigger     # "hands free"
+```
+Status: `ros2 topic echo /travel_mission/status`. Ctrl-C stops the rover.
+Settings: `config/arena.yaml` (zones, stopping spots, timeouts), `config/nav2_travel.yaml`.
+
 ## Odometry source
 
 Default is wheel encoders (`HAS_ENCODERS 1`, `odom_source:=encoders`), so rf2o is not needed.

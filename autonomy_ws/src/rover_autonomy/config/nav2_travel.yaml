@@ -1,0 +1,345 @@
+# Nav2 for travel autonomy in the CAT arena (travel.launch.py). Differences from
+# nav2_params.yaml (the SLAM / exploration setup, unchanged):
+#   - no SLAM: map = arena outline from arena_frame, map -> odom fixed at the start
+#   - sensors only through arena_filter (*_arena topics): walls never used (rules)
+#   - craters get their own layer that is never cleared: once seen, always avoided
+#   - own behaviour tree (travel_bt.xml): no backing up (the depth camera only looks
+#     forward) and no costmap clearing (that would forget rocks beside the rover)
+#   - speed from the EKF (/odometry/filtered)
+# travel.launch.py fills in USE_SIM_TIME and TRAVEL_BT_XML.
+#
+# Rover: half-length 0.37, half-width 0.39 m around base_link (tyres included).
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odometry/filtered
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    wait_for_service_timeout: 1000
+    # only navigate_to_pose: Nav2's default navigate_through_poses tree needs the
+    # backup behaviour, which this setup leaves out on purpose
+    navigators: ["navigate_to_pose"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    default_nav_to_pose_bt_xml: TRAVEL_BT_XML
+    error_code_names: ["compute_path_error_code", "follow_path_error_code"]
+
+controller_server:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    controller_frequency: 10.0
+    odom_topic: /odometry/filtered
+    enable_stamped_cmd_vel: false
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.25
+      movement_time_allowance: 20.0
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.30
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.25
+      lookahead_dist: 0.45
+      min_lookahead_dist: 0.3
+      max_lookahead_dist: 0.6
+      lookahead_time: 1.5
+      rotate_to_heading_angular_vel: 0.8
+      transform_tolerance: 0.3
+      use_velocity_scaled_lookahead_dist: false
+      min_approach_linear_velocity: 0.08
+      approach_velocity_scaling_dist: 0.6
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_regulated_linear_velocity_scaling: true
+      use_cost_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.9
+      regulated_linear_scaling_min_speed: 0.10
+      use_rotate_to_heading: true
+      # turn on the spot whenever the path bends more than this (rad): a skid-steer
+      # rover slides sideways on arcs (~10% of the distance as position error in the
+      # sim) but hardly at all when turning on the spot or driving straight
+      rotate_to_heading_min_angle: 0.25
+      allow_reversing: false
+      max_angular_accel: 2.0
+      max_robot_pose_search_dist: 10.0
+      use_interpolation: true
+      cost_scaling_dist: 0.4
+      cost_scaling_gain: 1.0
+      inflation_cost_scaling_factor: 3.0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: USE_SIM_TIME
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_link
+      transform_tolerance: 0.5
+      rolling_window: true
+      width: 5
+      height: 5
+      resolution: 0.05
+      # the real body, tyres included; the lattice planner and the controller both
+      # check this rectangle at the rover's heading, so they always agree
+      footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
+      footprint_padding: 0.03
+      # static_layer: the arena edge, so the controller and the spin recovery see the
+      # walls too (they only use this local costmap)
+      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+        trinary_costmap: false
+      lidar_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan_arena
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 3.5
+          raytrace_min_range: 0.0
+          obstacle_max_range: 3.0
+          obstacle_min_range: 0.0
+          inf_is_valid: false
+      # Rocks from the depth camera (10-70 cm above the sand). Cleared only by the
+      # camera's own rays, so the lidar (37 cm up, sees over rocks) can't erase them.
+      camera_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: camera_obstacles camera_clear
+        camera_obstacles:
+          topic: /camera/obstacles_arena
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_clear:
+          topic: /camera/points_lite
+          data_type: "PointCloud2"
+          marking: false
+          clearing: true
+          min_obstacle_height: -5.0
+          max_obstacle_height: 2.0
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+      # Craters (floor >10 cm lower than expected). Never cleared: the camera's rays
+      # to the floor beyond a crater pass over it and would otherwise erase it.
+      crater_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        # the layer's own height limit (Jazzy, default 0.0) would drop every crater
+        # point, since they are all below the sand
+        min_obstacle_height: -5.0
+        observation_sources: camera_drops
+        camera_drops:
+          topic: /camera/drops_arena
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: -5.0
+          max_obstacle_height: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.90
+      always_send_full_costmap: true
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: USE_SIM_TIME
+      update_frequency: 2.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      transform_tolerance: 0.5
+      # the real body, tyres included; the lattice planner and the controller both
+      # check this rectangle at the rover's heading, so they always agree
+      footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
+      footprint_padding: 0.03
+      resolution: 0.05
+      track_unknown_space: false
+      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "inflation_layer"]
+      static_layer:                 # the arena outline from arena_frame
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+        trinary_costmap: false      # keep the graded cost near the walls
+      lidar_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan_arena
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 4.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 3.5
+          obstacle_min_range: 0.0
+          inf_is_valid: false
+      camera_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: camera_obstacles camera_clear
+        camera_obstacles:
+          topic: /camera/obstacles_arena
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+        camera_clear:
+          topic: /camera/points_lite
+          data_type: "PointCloud2"
+          marking: false
+          clearing: true
+          min_obstacle_height: -5.0
+          max_obstacle_height: 2.0
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+      crater_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        # the layer's own height limit (Jazzy, default 0.0) would drop every crater
+        # point, since they are all below the sand
+        min_obstacle_height: -5.0
+        observation_sources: camera_drops
+        camera_drops:
+          topic: /camera/drops_arena
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: -5.0
+          max_obstacle_height: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.90
+      always_send_full_costmap: true
+
+planner_server:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    expected_planner_frequency: 1.0
+    planner_plugins: ["GridBased"]
+    # Smac State Lattice with skid-steer ("diff") moves: plans with the real rectangle
+    # at every heading (so it never offers a path the body doesn't fit, nor one the
+    # controller then refuses), drives forward only, and may turn on the spot. Curves
+    # cost more than turning on the spot: paths are straight runs joined by turns.
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlannerLattice"
+      lattice_filepath: "/opt/ros/jazzy/share/nav2_smac_planner/sample_primitives/5cm_resolution/0.5m_turning_radius/diff/output.json"
+      allow_reverse_expansion: false
+      allow_unknown: true
+      tolerance: 0.25
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      max_planning_time: 3.0
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 3.0
+      reverse_penalty: 2.0
+      change_penalty: 0.05
+      non_straight_penalty: 2.0
+      cost_penalty: 4.0
+      rotation_penalty: 1.0
+      retrospective_penalty: 0.015
+      lookup_table_size: 20.0
+      cache_obstacle_heuristic: false
+      smooth_path: false          # keep the straight runs straight
+      debug_visualizations: false
+      smoother:
+        max_iterations: 1000
+        w_smooth: 0.3
+        w_data: 0.2
+        tolerance: 1.0e-10
+        do_refinement: true
+        refinement_num: 2
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      do_refinement: true
+
+behavior_server:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    enable_stamped_cmd_vel: false
+    local_costmap_topic: local_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_costmap_topic: global_costmap/costmap_raw
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    transform_tolerance: 0.3
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 0.8
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 2.0
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    loop_rate: 20
+    stop_on_failure: false
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 200
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: USE_SIM_TIME
+    enable_stamped_cmd_vel: false
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.30, 0.0, 1.0]
+    min_velocity: [0.0, 0.0, -1.0]
+    max_accel: [0.6, 0.0, 2.0]
+    max_decel: [-1.0, 0.0, -2.5]
+    odom_topic: /odometry/filtered
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0

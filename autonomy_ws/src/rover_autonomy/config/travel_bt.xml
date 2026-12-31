@@ -1,0 +1,35 @@
+<!--
+  Travel autonomy behaviour tree (nav2_travel.yaml). Like Nav2's default
+  navigate_to_pose_w_replanning_and_recovery.xml, replanning at 1 Hz, but:
+    - NO costmap clearing: the depth camera only looks forward, so clearing would
+      forget rocks and craters beside or behind the rover
+    - NO backing up: nothing watches behind the rover
+  Recovery = turn a little on the spot (the camera sweeps and sees more), or wait.
+-->
+<root BTCPP_format="4" main_tree_to_execute="TravelTree">
+  <BehaviorTree ID="TravelTree">
+    <RecoveryNode number_of_retries="8" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="2" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+            <Wait wait_duration="1.0"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath" error_code_id="{follow_path_error_code}"/>
+          <Wait wait_duration="1.0"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Wait wait_duration="2.0"/>
+          <Spin spin_dist="0.7" error_code_id="{spin_error_code}"/>
+          <Wait wait_duration="2.0"/>
+          <Spin spin_dist="-1.4" error_code_id="{spin_error_code}"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

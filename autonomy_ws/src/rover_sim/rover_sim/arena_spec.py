@@ -201,9 +201,16 @@ def random_layout(seed, n_rocks=(4, 7), n_craters=(3, 5), tries=2000):
     raise RuntimeError(f'no drivable layout found for seed {seed}')
 
 
+WALL_CLEAR = 0.75     # the operator RCs the rover this far from the walls before lock-in
+
+
 def random_start(seed):
-    """Random position and heading inside the starting zone, whole rover inside."""
+    """Random position and heading in the starting zone, where the rover is after the
+    RC lock-in (allowed inside the starting zone): centre at least WALL_CLEAR from the
+    arena's walls (travel autonomy keeps 0.70 m), the whole rover inside the zone."""
     rng = random.Random(f'start-{seed}')
     m = ROVER_RADIUS + 0.02
-    return (rng.uniform(START[0] + m, START[2] - m), rng.uniform(START[1] + m, START[3] - m),
+    x_lo = max(START[0] + m, WALL_CLEAR) if START[0] <= 0 else START[0] + m
+    y_hi = min(START[3] - m, WIDTH - WALL_CLEAR) if START[3] >= WIDTH else START[3] - m
+    return (rng.uniform(x_lo, START[2] - m), rng.uniform(START[1] + m, y_hi),
             rng.uniform(-math.pi, math.pi))
