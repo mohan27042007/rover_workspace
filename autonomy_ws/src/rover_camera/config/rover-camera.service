@@ -1,0 +1,37 @@
+# systemd unit for the CAMERA Pi: starts the depth camera at boot, restarts it
+# if it ever stops. Installed by scripts/setup_camera_pi.sh, which fills in
+# @USER@ and @WS@. Control it with scripts/camera_ctl.sh (start|stop|status|log)
+# or directly: sudo systemctl stop rover-camera / journalctl -u rover-camera -f
+[Unit]
+Description=Rover depth camera (RealSense D435i -> cable -> brain Pi)
+# Start once the network config is applied. The cable address is set even with
+# the cable unplugged (netplan ignore-carrier), so Fast DDS can bind to it at
+# boot and the brain can be plugged in any time later.
+After=network.target systemd-udevd.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=@USER@
+Environment=ROS_DOMAIN_ID=7
+# Wait (as long as it takes) for the cable to the brain to have a link.
+# Starting with the cable down makes every node die (see wait_for_link.sh).
+ExecStartPre=@WS@/src/rover_camera/scripts/wait_for_link.sh 10.10.0.2
+# Then give chrony up to 30 s to lock to the brain (within 50 ms), so the clock
+# does not jump right after the camera starts. '-' = start anyway if it can't.
+ExecStartPre=-/usr/bin/chronyc waitsync 30 0.05 0 1
+TimeoutStartSec=infinity
+ExecStart=/bin/bash -c 'source /opt/ros/jazzy/setup.bash && source @WS@/install/setup.bash && exec ros2 launch rover_camera camera.launch.py'
+# Ctrl-C equivalent, so the RealSense node closes the USB device cleanly.
+KillSignal=SIGINT
+TimeoutStopSec=20
+Restart=always
+RestartSec=3
+# Slightly ahead of anything else on this Pi, so frames are never late.
+Nice=-5
+# The stack uses ~100 MB (measured). This cap only stops a runaway from
+# freezing the 2 GB Pi; if it is ever hit, systemd restarts the camera.
+MemoryMax=700M
+
+[Install]
+WantedBy=multi-user.target

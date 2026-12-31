@@ -1,0 +1,18 @@
+# depth_obstacles: depth image -> small clouds in base_link.
+# Camera pose values are PLACEHOLDERS until the camera is mounted: measure the
+# lens height above the floor, how far it is forward of the rover centre, and
+# the downward tilt, and put them here.
+/camera/depth_obstacles:
+  ros__parameters:
+    target_frame: base_link
+    stride: 4                 # use every 4th pixel each way: 480x270 -> 120x68 points
+    min_range: 0.25           # D435 cannot see closer than ~0.2 m
+    max_range: 3.0
+    cam_x: 0.30               # m forward of rover centre   (placeholder)
+    cam_y: 0.0                # m left of rover centre      (placeholder)
+    cam_z: 0.55               # m lens above the ground     (placeholder)
+    cam_pitch_deg: 20.0       # tilted down, degrees        (placeholder)
+    obstacle_min_z: 0.10      # anything taller than 10 cm above ground is an obstacle
+    obstacle_max_z: 0.70      # ignore things above the rover's height
+    drop_z: -0.10             # ground more than 10 cm below expected = crater / edge
+    publish_points_lite: true

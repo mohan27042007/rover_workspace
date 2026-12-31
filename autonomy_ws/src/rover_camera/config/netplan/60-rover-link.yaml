@@ -1,0 +1,17 @@
+# netplan for the CAMERA Pi (Ubuntu Server): fixed address on the Ethernet
+# cable to the brain Pi. Wi-Fi stays as configured in 50-cloud-init.yaml.
+# Installed to /etc/netplan/ by scripts/setup_camera_pi.sh.
+#   camera Pi eth0 = 10.10.0.2/24, brain Pi eth0 = 10.10.0.1/24
+# No gateway: the cable is only for camera data and time, never internet.
+network:
+  version: 2
+  ethernets:
+    eth0:
+      dhcp4: false
+      dhcp6: false
+      link-local: []
+      addresses: [10.10.0.2/24]
+      # Keep the address even with the cable unplugged, so the camera can
+      # start at boot and the brain can be connected later.
+      ignore-carrier: true
+      optional: true
