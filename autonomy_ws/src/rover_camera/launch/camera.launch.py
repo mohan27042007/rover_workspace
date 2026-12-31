@@ -1,7 +1,7 @@
-"""Camera Pi: RealSense D435i driver + depth_obstacles + rear Pi camera.
+"""Camera Pi: RealSense D435i driver + depth_obstacles + rear Pi camera (+ colour for the front view).
 
     ros2 launch rover_camera camera.launch.py
-    ros2 launch rover_camera camera.launch.py enable_color:=true
+    ros2 launch rover_camera camera.launch.py enable_color:=false  # no colour, no front view
     ros2 launch rover_camera camera.launch.py link_ip:=''   # don't pin to the cable
 
 By default all ROS traffic of these nodes is pinned to the Ethernet cable
@@ -99,7 +99,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('link_ip', default_value='10.10.0.2',
                               description="This Pi's address on the Ethernet cable; '' = no pinning"),
-        DeclareLaunchArgument('enable_color', default_value='false'),
+        DeclareLaunchArgument('enable_color', default_value='true',
+                              description='D435i colour stream (front view for the Rover Control app)'),
         DeclareLaunchArgument('obstacles', default_value='true',
                               description='also run depth_obstacles'),
         DeclareLaunchArgument('rear_camera', default_value='true',

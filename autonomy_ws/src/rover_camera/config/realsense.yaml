@@ -3,7 +3,12 @@
 /**:
   ros__parameters:
     camera_name: camera
-    # Depth only by default; colour is switched on by the launch argument enable_color.
+    # Colour is switched by the launch argument enable_color (default on: the
+    # Rover Control app's front view). The driver makes the JPEGs itself, on
+    # /camera/camera/color/image_raw/compressed, only while someone watches:
+    # quality 50 = ~8.5 KB a picture, 15 fps, ~1 Mbit/s (measured 2026-12-31).
+    # (The odd leading dot is really part of the parameter's name.)
+    .camera.color.image_raw.compressed.jpeg_quality: 50
     enable_depth: true
     enable_infra1: false
     enable_infra2: false
