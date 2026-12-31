@@ -24,7 +24,8 @@
        P <left_pwm> <right_pwm>   raw PWM -255..255 (testing)
        C <ticks_per_m> <max_mps> <pwm_min> <kp> <ki> <closed_loop>
        S                          stop the wheels
-       O                          ARM ON (arm must be back, or parked as saved)
+       O                          ARM ON (arm must be fully back: it starts at 0)
+       K                          ARM OFF: glides fully back, then the shoulders go limp
        A <deg>                    arm to 0 (fully back) .. 90 (up)
        B <deg>                    bucket servo to 20..160 (lower = scoop)
        X                          STOP: wheels off, arm and bucket freeze
@@ -223,6 +224,14 @@ void writeBucket(float angle) {
   pwmWrite(BUCKET_PIN, 4, usToDuty(500.0f + angle * 1900.0f / 180.0f));
 }
 
+bool armOffPending = false;                 // ARM OFF asked; still gliding back
+void shouldersOff() {                       // no pulses = the servos go limp
+  pwmWrite(LEFT_SHOULDER_PIN, 5, 0);
+  pwmWrite(RIGHT_SHOULDER_PIN, 6, 0);
+  armOn = false;
+  armOffPending = false;
+  armVel = 0;
+}
 void sendShoulders(float leftUs, float rightUs) {
   if (USE_LEFT_SHOULDER)
     pwmWrite(LEFT_SHOULDER_PIN, 5, usToDuty(constrain(leftUs, 500.0f, 2500.0f)));
@@ -287,10 +296,18 @@ void updateArm(float dt, bool web) {
   if (piCommand) { if (!cmd || piCommand == 'x') cmd = piCommand; piCommand = 0; }
 
   if (cmd == 'o' && !armOn) {
-    armNow = armTarget = constrain(parkedAt, armMin, armMax);   // unknown = fully back
+    // Unpowered, the shoulders go limp and the arm falls back to rest, so a
+    // saved position is out of date after every power-off (it made the arm
+    // jump to 16 deg on 2026-12-31). Always start from fully back.
+    armNow = armTarget = armMin;
     armVel = 0;
     armOnTime = millis();
     armOn = true;
+    armOffPending = false;
+  }
+  if (cmd == 'k' && armOn) {                // ARM OFF: glide fully back first
+    if (SHOULDERS_ARE_360) shouldersOff();
+    else { armTarget = armMin; armOffPending = true; }
   }
   if (cmd == 'x') {                         // freeze where it is
     armVel = bucketVel = 0;
@@ -298,6 +315,7 @@ void updateArm(float dt, bool web) {
     bucketTarget = bucketNow;
     armWasHeld = bucketWasHeld = false;
     piArm = piBucket = -1;
+    armOffPending = false;                  // STOP also cancels ARM OFF
   }
   if (cmd == 't') { trim = max(trim - 1, -10); updateLimits(); }
   if (cmd == 'y') { trim = min(trim + 1, 10); updateLimits(); }
@@ -308,8 +326,10 @@ void updateArm(float dt, bool web) {
     bucketTarget = constrain(piBucket, MIN_ANGLE, MAX_ANGLE);
     servoOn = true;
   }
-  if (!web && piArm >= 0 && armOn && !SHOULDERS_ARE_360)
+  if (!web && piArm >= 0 && armOn && !SHOULDERS_ARE_360) {
     armTarget = constrain(piArm, armMin, armMax);
+    armOffPending = false;                  // a new arm move cancels ARM OFF
+  }
   piArm = piBucket = -1;
 
   int bh = web ? bucketHold : 0;
@@ -333,6 +353,9 @@ void updateArm(float dt, bool web) {
     rightDeg = shoulderAngle(armNow, RIGHT_AT_BACK, RIGHT_AT_UP, trim);
     sendShoulders(1500 + (leftDeg - 90) * 2000 / LEFT_TRAVEL,
                   1500 + (rightDeg - 90) * 2000 / RIGHT_TRAVEL);
+    // ARM OFF finishes once the arm is resting fully back
+    if (armOffPending && armTarget <= armMin && armNow - armMin < 0.5f && fabsf(armVel) < 1.0f)
+      shouldersOff();
   }
 
   // The servos can't report where they are, so remember it across restarts.
@@ -514,6 +537,7 @@ void handleLine(char* line) {
       break;
     }
     case 'O': piCommand = 'o'; break;
+    case 'K': piCommand = 'k'; break;
     case 'X': piCommand = 'x'; piLeft = piRight = 0; piRawL = piRawR = 0;
               piRaw = false; lastPi = 0; break;
     case 'A': { float v = strtof(p, &p); if (v >= 0) piArm = v; break; }

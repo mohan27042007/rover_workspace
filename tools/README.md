@@ -18,9 +18,15 @@ right-click its icon in the dock and choose *Pin to Dash*. It connects by itself
 |---|---|
 | W A S D or arrows (hold) | drive: forward, spin left, back, spin right (W+A = curve) |
 | Q / Z | speed up / down (10 % steps; also the slider) |
-| F / R (hold) | arm up / down (press **ARM ON** first) |
+| E / C | turn power up / down (10 % steps; also the slider) |
+| F / R (hold) | arm up / down (press **ARM ON** first; **ARM OFF** glides it fully back, then lets go) |
 | G / B (hold) | bucket scoop / dump |
 | Space or Esc | STOP everything (wheels off, arm and bucket freeze) |
+
+**Cameras:** the right-hand column shows the front view (D435i colour, 15 fps)
+and the rear view (bucket, 10 fps), about 1.5 Mbit/s together. The pictures
+use their own SSH link, so they never delay the driving. **Cameras: ON/OFF**
+in the top bar stops them. They need the cable between the Pis.
 
 The sliders with **Go** send the arm (0 = fully back, 90 = up) or the bucket
 (20 = scoop end, 160 = dump end) to an exact angle.

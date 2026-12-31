@@ -6,15 +6,22 @@ ESP32 on the brain's USB (no ROS needed, nothing installed on the brain).
 
   W A S D / arrows  drive (hold)          SPACE / Esc  STOP everything
   F  arm up         R  arm down (hold)    Q / Z        speed up / down
-  G  bucket scoop   B  bucket dump (hold)
+  G  bucket scoop   B  bucket dump (hold)  E / C        turn power up / down
+
+Cameras: the front (D435i colour) and rear (bucket) views come from the camera
+Pi through the brain, on their own SSH link so they never delay the driving.
 
 Safety: wheels move only while a key is held. Let go, click outside the window,
 close it, or lose Wi-Fi and the ESP32 stops the wheels within 0.5 s by itself.
 The arm and bucket stop and hold where they are. The red E-stop always wins.
 """
-import base64, json, os, queue, subprocess, threading, time
+import base64, io, json, os, queue, subprocess, threading, time
 import tkinter as tk
 from tkinter import ttk, messagebox
+try:
+    from PIL import Image, ImageTk           # Ubuntu: python3-pil, python3-pil.imagetk
+except ImportError:
+    Image = ImageTk = None
 
 CONFIG = os.path.expanduser('~/.config/rover-teleop/settings.json')
 DEFAULTS = {'host': 'trishul-main-pc.local', 'user': 'trishul', 'speed': 35, 'turn': 50}
@@ -71,6 +78,33 @@ finally:
     except Exception: pass
 '''
 
+# Runs on the brain: subscribes to the camera Pi's two picture topics (only
+# while this app is open, so the cameras only work while watched) and passes
+# the JPEGs on as "IMG <name> <bytes>" + the bytes.
+CAM_RELAY = r'''
+import os, sys, threading
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import CompressedImage
+rclpy.init()
+node = Node("rover_control_viewer")
+out, lock = sys.stdout.buffer, threading.Lock()
+def forward(name):
+    def cb(msg):
+        data = bytes(msg.data)
+        with lock:
+            out.write(b"IMG %s %d\n" % (name, len(data))); out.write(data); out.flush()
+    return cb
+node.create_subscription(CompressedImage, "/camera/camera/color/image_raw/compressed", forward(b"front"), qos_profile_sensor_data)
+node.create_subscription(CompressedImage, "/rear_camera/image/compressed", forward(b"rear"), qos_profile_sensor_data)
+threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()   # app closed
+try:
+    rclpy.spin(node)
+except Exception:
+    os._exit(0)
+'''
+
 BG, PANEL, FG, DIM = '#1d2126', '#272c33', '#e8e8e8', '#8b939c'
 GOOD, WARN, BAD, KEY_OFF, KEY_ON = '#3fb950', '#d29922', '#f85149', '#39414b', '#2f81f7'
 
@@ -119,6 +153,60 @@ class Link:
                 p.kill()
 
 
+class CamLink:
+    """Second SSH link: JPEG pictures from the camera Pi, via the brain's ROS."""
+    def __init__(self):
+        self.p, self.lock, self.latest, self.counts, self.error = None, threading.Lock(), {}, {}, ''
+
+    def start(self, user, host):
+        self.stop()
+        code = base64.b64encode(CAM_RELAY.encode()).decode()
+        cmd = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6',
+               '-o', 'ServerAliveInterval=2', '-o', 'ServerAliveCountMax=3', f'{user}@{host}',
+               '. /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=7 && '
+               f'exec python3 -u -c "import base64;exec(base64.b64decode(\'{code}\'))"']
+        p = self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE)
+        threading.Thread(target=self.read, args=(p,), daemon=True).start()
+        threading.Thread(target=self.read_err, args=(p,), daemon=True).start()
+
+    def read(self, p):
+        while True:
+            head = p.stdout.readline()
+            if not head or p is not self.p:
+                return
+            part = head.split()
+            if len(part) != 3 or part[0] != b'IMG':
+                continue
+            data = p.stdout.read(int(part[2]))
+            try:
+                img = Image.open(io.BytesIO(data)); img.load()      # decode here, not in the window
+            except Exception:
+                continue
+            name = part[1].decode()
+            with self.lock:
+                self.latest[name] = img
+                self.counts[name] = self.counts.get(name, 0) + 1
+
+    def read_err(self, p):
+        for raw in p.stderr:
+            t = raw.decode('utf-8', 'replace').strip()
+            if t and 'setlocale' not in t:
+                self.error = t[:120]
+
+    def take(self, name):
+        with self.lock:
+            return self.latest.pop(name, None)
+
+    def stop(self):
+        p, self.p = self.p, None
+        if p and p.poll() is None:
+            try:
+                p.stdin.close(); p.wait(timeout=2)
+            except Exception:
+                p.kill()
+
+
 class App:
     DRIVE = {'w': 'W', 'Up': 'W', 's': 'S', 'Down': 'S', 'a': 'A', 'Left': 'A', 'd': 'D', 'Right': 'D'}
     ARM = {'f': 'F', 'r': 'R', 'g': 'G', 'b': 'B'}
@@ -132,6 +220,11 @@ class App:
             pass
         self.q = queue.Queue()
         self.link = Link(self.q)
+        self.cams = CamLink()
+        self.cams_on = bool(self.cfg.get('cameras', True)) and Image is not None
+        self.cam_seen = {'front': 0.0, 'rear': 0.0}
+        self.cam_fps = {'front': 0.0, 'rear': 0.0}
+        self.cam_counted = {'front': (0, time.time()), 'rear': (0, time.time())}
         self.state = 'off'                    # off | connecting | on
         self.held = set()                     # W A S D F R G B currently held
         self.pending_release = {}
@@ -152,7 +245,7 @@ class App:
         r = self.root
         r.title('Rover Control')
         r.configure(bg=BG)
-        r.minsize(980, 640)
+        r.minsize(1560, 700)
         st = ttk.Style(r)
         st.theme_use('clam')
         st.configure('TScale', background=PANEL, troughcolor=KEY_OFF)
@@ -168,10 +261,21 @@ class App:
         self.btn_conn = tk.Button(top, text='Connect', command=self.toggle_connect, bg=KEY_OFF, fg=FG,
                                   relief='flat', activebackground=KEY_ON, padx=10, takefocus=0)
         self.btn_conn.pack(side='right', padx=4)
+        self.btn_cams = tk.Button(top, text='', command=self.toggle_cams, bg=KEY_OFF, fg=FG, relief='flat',
+                                  activebackground=KEY_ON, padx=10, takefocus=0)
+        self.btn_cams.pack(side='right', padx=4)
         self.warn = tk.Label(r, text='', fg=WARN, bg=BG, font=('Sans', 11, 'bold'), anchor='w')
         self.warn.pack(fill='x', padx=16)
 
         body = tk.Frame(r, bg=BG); body.pack(fill='both', expand=True, padx=10, pady=6)
+        cams = tk.Frame(body, bg=PANEL); cams.pack(side='right', fill='y', padx=5)
+        self.cam_view, self.cam_title = {}, {}
+        for name, title in (('front', 'FRONT  (D435i colour)'), ('rear', 'REAR  (bucket)')):
+            self.cam_title[name] = tk.Label(cams, text=title, fg=DIM, bg=PANEL, font=('Sans', 10, 'bold'))
+            self.cam_title[name].pack(anchor='w', padx=10, pady=(8, 2))
+            self.cam_view[name] = tk.Label(cams, bg='#111418', fg=DIM, font=('Sans', 11), compound='center')
+            self.cam_view[name].pack(padx=10)
+        self.blank = {}
         drive = self.panel(body, 'DRIVE'); arm = self.panel(body, 'ARM & BUCKET'); side = self.panel(body, 'KEYS PRESSED')
 
         # drive keys
@@ -181,7 +285,7 @@ class App:
         self.cap(g, 'S', 'S\nback', 1, 1); self.cap(g, 'D', 'D\nright', 1, 2)
         self.v_speed = tk.IntVar(value=int(self.cfg['speed'])); self.v_turn = tk.IntVar(value=int(self.cfg['turn']))
         self.slider(drive, 'Speed  (Q / Z)', self.v_speed, 10, 100)
-        self.slider(drive, 'Turn power', self.v_turn, 10, 100)
+        self.slider(drive, 'Turn power  (E / C)', self.v_turn, 10, 100)
         self.l_cmd = self.readout(drive, 'Wheel power')
         self.l_enc = self.readout(drive, 'Rear encoders')
 
@@ -216,6 +320,57 @@ class App:
             r.bind_all(seq, self.on_key)
         r.bind('<FocusOut>', lambda e: self.release_all('window not selected') if e.widget is r else None)
         r.protocol('WM_DELETE_WINDOW', self.quit)
+        for name in self.cam_view:
+            self.show_blank(name, 'cameras off' if not self.cams_on else 'waiting for pictures ...')
+        self.btn_cams.config(text='Cameras: ON' if self.cams_on else 'Cameras: OFF')
+        if Image is None:
+            self.btn_cams.config(text='Cameras: need python3-pil.imagetk', state='disabled')
+
+    CAM_SIZE = (512, 290)                          # each view, in the window
+
+    def show_blank(self, name, text):
+        if Image is None:
+            self.cam_view[name].config(text=text, width=60, height=16); return
+        if 'img' not in self.blank:
+            self.blank['img'] = ImageTk.PhotoImage(Image.new('RGB', self.CAM_SIZE, '#111418'))
+        self.cam_view[name].config(image=self.blank['img'], text=text)
+        self.cam_view[name].image = self.blank['img']
+
+    def toggle_cams(self):
+        self.cams_on = not self.cams_on
+        self.cfg['cameras'] = self.cams_on
+        self.btn_cams.config(text='Cameras: ON' if self.cams_on else 'Cameras: OFF')
+        if self.cams_on and self.state != 'off':
+            self.cams.start(self.cfg['user'], self.cfg['host'])
+        if not self.cams_on:
+            self.cams.stop()
+            for name in self.cam_view:
+                self.show_blank(name, 'cameras off')
+        self.root.focus_set()
+
+    def update_cams(self):
+        now = time.time()
+        for name, view in self.cam_view.items():
+            img = self.cams.take(name)
+            if img is not None:
+                w, h = self.CAM_SIZE
+                scale = min(w / img.width, h / img.height)
+                img = img.resize((int(img.width * scale), int(img.height * scale)), Image.BILINEAR)
+                photo = ImageTk.PhotoImage(img)
+                view.config(image=photo, text=''); view.image = photo
+                self.cam_seen[name] = now
+            n0, t0 = self.cam_counted[name]
+            if now - t0 >= 1.0:
+                n = self.cams.counts.get(name, 0)
+                self.cam_fps[name] = (n - n0) / (now - t0)
+                self.cam_counted[name] = (n, now)
+                base = 'FRONT  (D435i colour)' if name == 'front' else 'REAR  (bucket)'
+                self.cam_title[name].config(text=f'{base}   {self.cam_fps[name]:.0f} fps' if self.cams_on else base)
+            if self.cams_on and self.state != 'off' and now - self.cam_seen[name] > 3.0 and \
+                    view.cget('text') == '':
+                self.show_blank(name, 'no picture: cable to the camera Pi? camera service running?')
+            elif self.cams_on and self.state != 'off' and now - self.cam_seen[name] > 3.0 and self.cams.error:
+                view.config(text='brain: ' + self.cams.error[:70])
 
     def panel(self, parent, title):
         f = tk.Frame(parent, bg=PANEL); f.pack(side='left', fill='both', expand=True, padx=5)
@@ -276,11 +431,14 @@ class App:
         self.set_status('connecting', f"Connecting to {self.cfg['host']} ...", WARN)
         self.have_j = False
         self.link.start(self.cfg['user'], self.cfg['host'])
+        if self.cams_on:
+            self.cams.start(self.cfg['user'], self.cfg['host'])
         self.btn_conn.config(text='Disconnect')
 
     def disconnect(self, why):
         self.release_all(None)
         self.link.stop()
+        self.cams.stop()
         self.set_status('off', f'Not connected ({why})', DIM)
         self.btn_conn.config(text='Connect')
 
@@ -306,6 +464,9 @@ class App:
             if k in ('q', 'z'):
                 self.v_speed.set(max(10, min(100, self.v_speed.get() + (10 if k == 'q' else -10))))
                 self.note(f"speed {self.v_speed.get()} %"); return
+            if k in ('e', 'c'):
+                self.v_turn.set(max(10, min(100, self.v_turn.get() + (10 if k == 'e' else -10))))
+                self.note(f"turn power {self.v_turn.get()} %"); return
             name = self.DRIVE.get(k) or self.ARM.get(k)
             if name and name not in self.held:
                 self.held.add(name); self.caps[name].config(bg=KEY_ON)
@@ -346,9 +507,12 @@ class App:
     def arm_on(self):
         if self.state != 'on':
             return
+        if self.arm['on']:                          # button reads ARM OFF
+            self.send('K'); self.note('ARM OFF sent: gliding fully back, then limp')
+            self.root.focus_set(); return
         if messagebox.askokcancel('Switch the arm on?',
-                'The arm will move to its last saved position (fully back if not known) '
-                'at full servo speed.\n\nIs the arm fully back, and is everyone clear of it?'):
+                'The shoulders take hold at 0 (fully back).\n\n'
+                'Is the arm resting fully back, and is everyone clear of it?'):
             self.send('O'); self.note('ARM ON sent')
         self.root.focus_set()
 
@@ -400,6 +564,7 @@ class App:
     # ---------- data from the brain ----------
     def poll(self):
         self.root.after(50, self.poll)
+        self.update_cams()
         while True:
             try:
                 kind, v, src = self.q.get_nowait()
@@ -416,6 +581,7 @@ class App:
             elif kind == 'end':
                 if self.state != 'off':
                     self.release_all(None)
+                    self.cams.stop()
                     if self.state == 'on':
                         self.set_status('off', 'Connection lost: press Connect to retry', BAD)
                     else:
@@ -454,7 +620,7 @@ class App:
             self.bucket_bar['value'] = a['bucket']; self.l_bucket.config(text=f"{a['bucket']:5.1f}°")
             self.l_armstate.config(text=('arm: ON' if a['on'] else 'arm: off') + ('  (moving)' if a['moving'] else ''),
                                    fg=GOOD if a['on'] else DIM)
-            self.btn_arm.config(state='disabled' if a['on'] else 'normal')
+            self.btn_arm.config(text='ARM OFF' if a['on'] else 'ARM ON')
         elif p[0] == 'PORT':
             self.set_status('on', f"Connected: ESP32 on {p[1]}" + (f" ({p[2]})" if p[2] != '-' else ''), GOOD)
             self.last_e = time.time()
@@ -496,6 +662,7 @@ class App:
         self.save_cfg()
         self.release_all(None)
         self.link.stop()
+        self.cams.stop()
         self.root.destroy()
 
 
