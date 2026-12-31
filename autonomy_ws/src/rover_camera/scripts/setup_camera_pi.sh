@@ -38,6 +38,11 @@ dpkg -s fake-hwclock >/dev/null 2>&1 || sudo DEBIAN_FRONTEND=noninteractive apt-
 sudo install -m 644 "$PKG/config/sysctl/60-rover-dds.conf" /etc/sysctl.d/60-rover-dds.conf
 sudo sysctl -q -p /etc/sysctl.d/60-rover-dds.conf
 
+# Keep /dev/shm when the last SSH login ends; otherwise the camera nodes' shared-memory
+# channels are deleted and they silently stop talking (2026-12-31).
+sudo install -D -m 644 "$PKG/config/logind/90-rover-keep-ipc.conf" /etc/systemd/logind.conf.d/90-rover-keep-ipc.conf
+sudo systemctl reload systemd-logind
+
 # Rear Pi camera: the user needs the video group for /dev/video* and the
 # sensor controls (the systemd service runs as this user).
 id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx video || sudo usermod -aG video "$USER_NAME"

@@ -33,6 +33,13 @@ sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y -q --n
 # Linux's 208 KB default and the brain dropped 9 % of frames (2026-12-30).
 sudo install -m 644 "$WS/src/rover_camera/config/sysctl/60-rover-dds.conf" /etc/sysctl.d/60-rover-dds.conf
 sudo sysctl -q -p /etc/sysctl.d/60-rover-dds.conf
+# Keep /dev/shm when the last login ends (ROS nodes' shared-memory channels live there).
+sudo install -D -m 644 "$WS/src/rover_camera/config/logind/90-rover-keep-ipc.conf" /etc/systemd/logind.conf.d/90-rover-keep-ipc.conf
+sudo systemctl reload systemd-logind
+# Wi-Fi power saving off for good ("zz" so it is read after Ubuntu's default file).
+sudo install -m 644 "$PKG/config/networkmanager/zz-rover-wifi-powersave-off.conf" /etc/NetworkManager/conf.d/zz-rover-wifi-powersave-off.conf
+sudo rm -f /etc/NetworkManager/conf.d/99-rover-wifi-powersave-off.conf
+/usr/sbin/iwconfig wlan0 2>/dev/null | grep -q "Power Management:on" && sudo /usr/sbin/iwconfig wlan0 power off || true
 echo ok
 
 step "2/4 cable profile rover-link = 10.10.0.1/24"
