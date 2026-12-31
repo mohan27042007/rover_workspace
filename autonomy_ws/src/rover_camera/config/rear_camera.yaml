@@ -1,0 +1,14 @@
+# rear_camera: Raspberry Pi Camera v1.3 (OV5647) on the camera Pi, for
+# watching the bucket while driving by hand. It only runs while someone
+# subscribes to /rear_camera/image/compressed (nobody watching = ~0 % CPU).
+/rear_camera/rear_camera:
+  ros__parameters:
+    width: 320                # sent picture size (captured at 640x480)
+    height: 240
+    fps: 10.0
+    jpeg_quality: 70          # 320x240 @ 10 fps, quality 70 = ~0.4 Mbit/s
+    flip_horizontal: false
+    flip_vertical: false      # set both true if the camera is mounted upside down
+    color_balance: true       # evens out the blue-green tint (grey world)
+    gamma: 1.0                # >1 brightens dark areas
+    idle_stop_s: 3.0          # stop capturing this long after the last viewer leaves

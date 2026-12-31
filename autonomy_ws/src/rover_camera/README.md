@@ -17,6 +17,7 @@ Ethernet cable.
 | `/camera/obstacles` | points 10–70 cm above the ground | small |
 | `/camera/drops` | points >10 cm below the ground (craters, edges) | small |
 | `/camera/camera/color/image_raw` | only with `enable_color:=true` | ~37 Mbit/s |
+| `/rear_camera/image/compressed` | rear Pi camera, JPEG 320×240, 10 Hz, **only while someone watches** | ~0.5 Mbit/s |
 
 DDS sends a topic only to machines that subscribe to it, so the brain Pi
 should subscribe only to what it uses (clouds + IMU).
@@ -95,6 +96,25 @@ few ms. Offline (competition) there is nothing to slew toward.
     ros2 launch rover_camera camera.launch.py                    # depth + IMU + clouds
     ros2 launch rover_camera camera.launch.py enable_color:=true # also colour
     ros2 launch rover_camera camera.launch.py link_ip:=''        # don't pin to the cable
+
+## Rear camera (Raspberry Pi Camera v1.3)
+
+Watches the bucket for driving by hand. `rear_camera` (started by the same
+launch file) reads the Pi camera's raw frames with `v4l2-ctl` and makes JPEGs
+with OpenCV. Both were already on the camera Pi, so this needed no installs.
+(The ROS `camera_ros`/libcamera driver crashes on a Pi 4: its helper process dies
+with "A list of V4L2 controls requires a ControlInfoMap". Tried and removed
+on 2026-12-31.)
+
+- **On demand:** it only captures while someone subscribes to
+  `/rear_camera/image/compressed`. First picture ~1–3 s after subscribing;
+  it stops 3 s after the last viewer leaves.
+- **Picture:** the sensor's own auto exposure, gain and white balance, plus a
+  grey-world colour balance. Settings in `config/rear_camera.yaml` (size,
+  fps, quality, flips if mounted upside down).
+- **Measured on the camera Pi (2026-12-31):** 10.0 fps, ~0.5–0.65 Mbit/s,
+  17 % of one core while watched (0 % when not), ~170 MB memory.
+- The `ubuntu` user must be in the `video` group (`setup_camera_pi.sh` does it).
 
 ## Mounting the camera (2 minutes)
 

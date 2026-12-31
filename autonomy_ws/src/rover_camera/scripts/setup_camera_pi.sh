@@ -7,6 +7,7 @@
 #
 # Needs (installed beforehand, see README "Camera Pi from a fresh SD card"):
 #   ros-jazzy-ros-base ros-jazzy-realsense2-camera chrony python3-numpy
+#   python3-opencv v4l-utils   (rear Pi camera)
 #   python3-colcon-common-extensions
 #
 # What it does:
@@ -36,6 +37,10 @@ dpkg -s fake-hwclock >/dev/null 2>&1 || sudo DEBIAN_FRONTEND=noninteractive apt-
 # Bigger network buffers (a 260 KB depth frame overflows Linux's 208 KB default).
 sudo install -m 644 "$PKG/config/sysctl/60-rover-dds.conf" /etc/sysctl.d/60-rover-dds.conf
 sudo sysctl -q -p /etc/sysctl.d/60-rover-dds.conf
+
+# Rear Pi camera: the user needs the video group for /dev/video* and the
+# sensor controls (the systemd service runs as this user).
+id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx video || sudo usermod -aG video "$USER_NAME"
 
 step "1/5 udev rule for the D435i"
 sudo install -m 644 "$PKG/config/99-realsense-d435i.rules" /etc/udev/rules.d/99-realsense-d435i.rules
