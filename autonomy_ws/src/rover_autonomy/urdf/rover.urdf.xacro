@@ -3,18 +3,19 @@
      base_link (on the ground, centre of the 4 wheels) -> laser                     -->
 <robot name="rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- ============ MEASURE YOUR ROVER AND EDIT THESE (metres) ============ -->
-  <xacro:property name="body_length"  value="0.40"/>
-  <xacro:property name="body_width"   value="0.26"/>
-  <xacro:property name="body_height"  value="0.10"/>
-  <xacro:property name="wheel_radius" value="0.0425"/>
-  <xacro:property name="wheel_width"  value="0.04"/>
-  <xacro:property name="wheel_base"   value="0.25"/>  <!-- front axle to rear axle -->
-  <xacro:property name="track"        value="0.30"/>  <!-- left wheel centre to right wheel centre -->
-  <!-- Lidar position measured from base_link (ground, centre of the 4 wheels) -->
-  <xacro:property name="laser_x"   value="0.0"/>
+  <!-- ============ This rover, tape-measured 2026-12-29 (metres) ============ -->
+  <xacro:property name="body_length"  value="0.68"/>
+  <xacro:property name="body_width"   value="0.37"/>  <!-- body only; with wheels ~0.77 -->
+  <xacro:property name="body_height"  value="0.20"/>  <!-- drawing only (rover is 0.52 tall) -->
+  <xacro:property name="wheel_radius" value="0.075"/> <!-- wheel diameter 15 cm -->
+  <xacro:property name="wheel_width"  value="0.10"/>  <!-- tyre ~9.5-10 cm -->
+  <xacro:property name="wheel_base"   value="0.58"/>  <!-- front axle to rear axle -->
+  <xacro:property name="track"        value="0.67"/>  <!-- left wheel centre to right wheel centre -->
+  <!-- Lidar position measured from base_link (ground, centre of the 4 wheels):
+       lidar centre ~25 cm forward of the rover centre, head ~36-38 cm above the floor. -->
+  <xacro:property name="laser_x"   value="0.25"/>
   <xacro:property name="laser_y"   value="0.0"/>
-  <xacro:property name="laser_z"   value="0.18"/>
+  <xacro:property name="laser_z"   value="0.37"/>
   <!-- If obstacles in FRONT of the rover appear BEHIND it in RViz, set this to ${pi} -->
   <xacro:property name="laser_yaw" value="0.0"/>
   <!-- =================================================================== -->

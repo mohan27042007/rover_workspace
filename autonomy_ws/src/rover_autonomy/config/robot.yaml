@@ -5,10 +5,14 @@ esp32_bridge:
     baud: 115200
     # EFFECTIVE track width. For skid-steer this is LARGER than the measured
     # left-right wheel distance (tyres slip when turning). Calibrate: README step 5.
-    wheel_separation: 0.30
-    wheel_radius: 0.0425           # metres
+    # Measured track (wheel centre to centre) is 0.67 m (2026-12-29). Starting value only:
+    # skid steer turns as if the track were wider, so this goes UP after the spin test.
+    wheel_separation: 0.67
+    wheel_radius: 0.075            # metres (wheel diameter 15 cm, measured 2026-12-29)
+    # NOT MEASURED YET on this rover (friend's prototype value). Odometry distance is wrong
+    # until it is: drive a measured straight distance and count the rear encoder ticks.
     ticks_per_rev: 1320.0          # encoder ticks per WHEEL revolution (counting A-channel edges)
-    max_wheel_speed: 0.60          # m/s the wheels reach at full PWM (measure, README step 5)
+    max_wheel_speed: 0.60          # NOT MEASURED YET: m/s the wheels reach at full PWM
     pwm_min: 60                    # lowest PWM that makes the rover start rolling/turning
     kp: 150.0                      # speed PI (only with encoders)
     ki: 300.0

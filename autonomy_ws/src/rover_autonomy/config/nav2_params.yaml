@@ -2,7 +2,11 @@
 # Written for ROS 2 Jazzy. On Humble, autonomy.launch.py automatically rewrites the
 # few plugin names that differ, so the same file works there too.
 #
-# >>> EDIT the two `footprint:` lines to your rover's size (half-length, half-width) <<<
+# Footprint (both costmaps): half-length 0.37, half-width 0.39 m around base_link
+# (centre of the 4 wheels). From the tape measurements of 2026-12-29: wheelbase 0.58
+# + 15 cm wheels -> tyres reach 0.365 m forward/back (body 0.68 long); track 0.67
+# + 10 cm tyres -> 0.77 m wide. If the arm or bucket sticks out past the tyres,
+# make that side larger.
 
 bt_navigator:
   ros__parameters:
@@ -82,7 +86,7 @@ local_costmap:
       width: 4
       height: 4
       resolution: 0.05
-      footprint: "[[0.22, 0.17], [0.22, -0.17], [-0.22, -0.17], [-0.22, 0.17]]"
+      footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
       footprint_padding: 0.02
       plugins: ["obstacle_layer", "camera_layer", "inflation_layer"]
       obstacle_layer:
@@ -148,7 +152,7 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       transform_tolerance: 0.5
-      footprint: "[[0.22, 0.17], [0.22, -0.17], [-0.22, -0.17], [-0.22, 0.17]]"
+      footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
       footprint_padding: 0.02
       resolution: 0.05
       track_unknown_space: true
