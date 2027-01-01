@@ -69,7 +69,7 @@ rover_autonomy/README.md).
 Evening check (2027-01-01, after the Pi-load fixes: 50 Hz gyro, one Nav2 process,
 gyro bias by arrival + lag, EKF lagged data): PDF + seeds 1-11 gave 9 x 250, seed 9
 220 (one touch at its 1.02 m gap, from a free_start move, fixed since), seeds 1 and
-10 0 (no touch; tight gaps), seed 7 0. Start pose 10 cm / 3-4 deg off: 3 of 3 x 250.
+10 0 (no touch; tight gaps), seed 7 0. Re-run on the final code: seeds 1, 9, 10 all 250. Start pose 10 cm / 3-4 deg off: 3 of 3 x 250.
 Nav2 + rover nodes capped to Pi 4 speed (cgroups): seeds 4, 10 and the PDF's 250,
 seed 6 250, seed 12 0 (stuck, no touch); before the gyro fix the same caps gave
 0.5-1.7 m of position error and edge touches.
