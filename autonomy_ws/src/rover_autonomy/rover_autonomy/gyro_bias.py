@@ -48,6 +48,15 @@ class GyroBias(Node):
         self.ready_pub = self.create_publisher(Bool, '/imu/gyro_ready', latched)
         self.ready_pub.publish(Bool(data=False))
         self.create_subscription(Imu, '/camera/camera/gyro/sample', self.on_gyro, qos_profile_sensor_data)
+        # The accel too, averaged to accel_rate: tip_guard low-passes it anyway, and in
+        # Python on a Pi 4 every message costs ~3 ms (tip_guard took 80 % of a core on
+        # the raw 100 Hz). On the real rover this node runs on the camera Pi.
+        self.a_period = 1.0 / float(self.declare_parameter('accel_rate', 50.0).value)
+        self.a_sum = np.zeros(3)
+        self.a_n = 0
+        self.t_a = None
+        self.accel_pub = self.create_publisher(Imu, '/imu/accel', qos_profile_sensor_data)
+        self.create_subscription(Imu, '/camera/camera/accel/sample', self.on_accel, qos_profile_sensor_data)
         self.create_subscription(Odometry, '/odom', self.on_odom, 20)
         self.bias = np.zeros(3)
         self.sum = np.zeros(3)
@@ -114,6 +123,19 @@ class GyroBias(Node):
         msg.angular_velocity_covariance = [self.var, 0.0, 0.0, 0.0, self.var, 0.0, 0.0, 0.0, self.var]
         msg.orientation_covariance[0] = -1.0          # no orientation in this message
         self.pub.publish(msg)
+
+    def on_accel(self, msg):
+        a = msg.linear_acceleration
+        self.a_sum += (a.x, a.y, a.z)
+        self.a_n += 1
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if self.t_a is not None and 0.0 <= t - self.t_a < self.a_period * 0.95:
+            return
+        self.t_a = t
+        a.x, a.y, a.z = (float(v) for v in self.a_sum / self.a_n)
+        self.a_sum[:] = 0.0
+        self.a_n = 0
+        self.accel_pub.publish(msg)
 
     def report(self):
         if self.ready and (self.reported is None or np.abs(self.bias - self.reported).max() > 2e-4):

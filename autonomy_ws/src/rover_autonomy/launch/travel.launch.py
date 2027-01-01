@@ -62,9 +62,13 @@ def setup(context):
             PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'bringup.launch.py')),
             launch_arguments={'esp_port': arg('esp_port'), 'lidar_port': arg('lidar_port'),
                               'odom_tf': 'false'}.items()))
+    # On the real rover gyro_bias runs on the camera Pi, next to the IMU (rover_camera
+    # camera.launch.py): the brain is short of CPU. Here only in the sim, or if asked.
+    gb = arg('gyro_bias').lower()
+    if gb == 'true' or (gb == '' and arg('bringup').lower() != 'true'):
+        actions.append(Node(package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
+                            output='screen', parameters=[sim_time]))
     actions += [
-        Node(package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
-             output='screen', parameters=[sim_time]),
         Node(package='rover_autonomy', executable='tip_guard', name='tip_guard',
              output='screen', parameters=[sim_time]),
         Node(package='robot_localization', executable='ekf_node', name='ekf_filter_node',
@@ -102,6 +106,9 @@ def generate_launch_description():
                               description='false = everything but the mission (click goals in RViz)'),
         DeclareLaunchArgument('bringup', default_value='true',
                               description='start esp32_bridge + lidar (false in the simulation)'),
+        DeclareLaunchArgument('gyro_bias', default_value='',
+                              description="'' = only when bringup:=false (the camera Pi runs it "
+                                          "on the real rover); true/false to force"),
         DeclareLaunchArgument('esp_port', default_value='/dev/esp32'),
         DeclareLaunchArgument('lidar_port', default_value='/dev/lidar'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),

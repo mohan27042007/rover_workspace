@@ -96,7 +96,15 @@ def mount_tf(context):
 
 def generate_launch_description():
     share = get_package_share_directory('rover_camera')
+    try:                                  # rover_autonomy's gyro_bias, if installed here
+        get_package_share_directory('rover_autonomy')
+        has_gyro_bias = 'true'
+    except Exception:
+        has_gyro_bias = 'false'
     return LaunchDescription([
+        DeclareLaunchArgument('gyro_bias', default_value=has_gyro_bias,
+                              description='gyro_bias here (D435i gyro minus its bias -> /imu/gyro, '
+                                          'accel -> /imu/accel at 50 Hz), next to the camera'),
         DeclareLaunchArgument('link_ip', default_value='10.10.0.2',
                               description="This Pi's address on the Ethernet cable; '' = no pinning"),
         DeclareLaunchArgument('enable_color', default_value='true',
@@ -138,6 +146,14 @@ def generate_launch_description():
             namespace='rear_camera', name='rear_camera', output='screen',
             parameters=[os.path.join(share, 'config', 'rear_camera.yaml')],
             condition=IfCondition(LaunchConfiguration('rear_camera')),
+            respawn=True, respawn_delay=3.0,
+        ),
+        # The IMU comes out of the camera at 200 + 100 Hz: reading it here (this Pi is
+        # ~90 % idle) saves the brain ~70 % of a core and the cable the raw stream.
+        # travel.launch.py on the brain does not start it (bringup:=true).
+        Node(
+            package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
+            output='screen', condition=IfCondition(LaunchConfiguration('gyro_bias')),
             respawn=True, respawn_delay=3.0,
         ),
     ])

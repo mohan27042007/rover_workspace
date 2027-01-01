@@ -65,6 +65,9 @@ def generate_launch_description():
                 'inverted': False,
                 'angle_compensate': True,
             }],
+            # it sometimes times out at start and then hangs (alive, no /scan; the real
+            # rover 2027-01-01): travel.sh kills it then, and it comes back by itself
+            respawn=True, respawn_delay=2.0,
         ),
 
         Node(

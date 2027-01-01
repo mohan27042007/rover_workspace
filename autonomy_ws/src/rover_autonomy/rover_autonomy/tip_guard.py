@@ -97,8 +97,8 @@ class TipGuard(Node):
         self.ready_pub.publish(Bool(data=False))
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
-        self.create_subscription(Imu, '/camera/camera/accel/sample', self.on_accel,
-                                 qos_profile_sensor_data)
+        # /imu/accel = the D435i accel averaged to 50 Hz by gyro_bias (cheaper than 100 Hz)
+        self.create_subscription(Imu, '/imu/accel', self.on_accel, qos_profile_sensor_data)
         self.create_subscription(Imu, '/imu/gyro', self.on_gyro, qos_profile_sensor_data)
         self.create_subscription(Odometry, '/odom', self.on_odom, 20)
         self.create_subscription(TwistWithCovarianceStamped, '/camera/ground_flow', self.on_flow, 20)
