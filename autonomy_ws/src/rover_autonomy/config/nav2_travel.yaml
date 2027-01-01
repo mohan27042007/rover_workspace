@@ -19,8 +19,8 @@ bt_navigator:
     bt_loop_duration: 10
     default_server_timeout: 20
     wait_for_service_timeout: 1000
-    # only navigate_to_pose: Nav2's default navigate_through_poses tree needs the
-    # backup behaviour, which this setup leaves out on purpose
+    # only navigate_to_pose: Nav2's default navigate_through_poses tree backs up as a
+    # recovery, and this rover's BT never reverses blind
     navigators: ["navigate_to_pose"]
     navigate_to_pose:
       plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
@@ -96,10 +96,13 @@ local_costmap:
       # the real body, tyres included; the lattice planner and the controller both
       # check this rectangle at the rover's heading, so they always agree
       footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
+      # 3 cm. Tried 6 cm (2027-01-01) against corner grazes in turns: one field better,
+      # one worse - the rover got wedged where the padded outline overlapped a rock mark
+      # and every plan then failed. 12 cm closed the ~1 m gaps.
       footprint_padding: 0.03
       # static_layer: the arena edge, so the controller and the spin recovery see the
       # walls too (they only use this local costmap)
-      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "inflation_layer"]
+      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "hazard_layer", "inflation_layer"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: true
@@ -161,6 +164,24 @@ local_costmap:
           max_obstacle_height: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
+      # Spots where the rover tipped or stalled (tip_guard): the map is in the rover's
+      # own, drifting frame, so a rock it bumped is marked where it now thinks it is.
+      # Its own layer, so no sensor ever clears it.
+      hazard_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: tip_hazards
+        tip_hazards:
+          topic: /tip_guard/hazards
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          # the cloud is in map: ranges count from the arena corner
+          obstacle_max_range: 30.0
+          obstacle_min_range: 0.0
+          expected_update_rate: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
@@ -179,10 +200,13 @@ global_costmap:
       # the real body, tyres included; the lattice planner and the controller both
       # check this rectangle at the rover's heading, so they always agree
       footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
+      # 3 cm. Tried 6 cm (2027-01-01) against corner grazes in turns: one field better,
+      # one worse - the rover got wedged where the padded outline overlapped a rock mark
+      # and every plan then failed. 12 cm closed the ~1 m gaps.
       footprint_padding: 0.03
       resolution: 0.05
       track_unknown_space: false
-      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "inflation_layer"]
+      plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "hazard_layer", "inflation_layer"]
       static_layer:                 # the arena outline from arena_frame
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: true
@@ -240,6 +264,24 @@ global_costmap:
           max_obstacle_height: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
+      # Spots where the rover tipped or stalled (tip_guard): the map is in the rover's
+      # own, drifting frame, so a rock it bumped is marked where it now thinks it is.
+      # Its own layer, so no sensor ever clears it.
+      hazard_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: tip_hazards
+        tip_hazards:
+          topic: /tip_guard/hazards
+          data_type: "PointCloud2"
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 2.0
+          # the cloud is in map: ranges count from the arena corner
+          obstacle_max_range: 30.0
+          obstacle_min_range: 0.0
+          expected_update_rate: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
@@ -303,9 +345,15 @@ behavior_server:
     global_costmap_topic: global_costmap/costmap_raw
     global_footprint_topic: global_costmap/published_footprint
     cycle_frequency: 10.0
-    behavior_plugins: ["spin", "wait"]
+    # backup / drive_on_heading: only travel_mission uses them, to back off the way it
+    # just came after tip_guard stops it (the BT itself never reverses)
+    behavior_plugins: ["spin", "wait", "backup", "drive_on_heading"]
     spin:
       plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
     wait:
       plugin: "nav2_behaviors::Wait"
     local_frame: odom

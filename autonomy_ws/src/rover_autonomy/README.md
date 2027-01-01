@@ -154,9 +154,26 @@ ros2 launch rover_autonomy autonomy.launch.py mode:=localization map:=~/maps/hom
 
 No SLAM and no walls (the rules forbid navigating by the walls): the arena frame is
 fixed once at the start ("lock-in"), heading comes from the D435i gyro (bias measured
-while the rover stands still), position from the rear wheel encoders, and rocks and
-craters from the camera on the way. Try it in the sim first:
+while the rover stands still), speed from the rear wheel encoders AND from the colour
+camera watching the sand go by (`rover_camera` `ground_flow`, runs on the camera Pi),
+and rocks and craters from the depth camera on the way. Try it in the sim first:
 `ros2 launch rover_sim sim.launch.py autonomy:=true` (see rover_sim/README.md).
+
+Why the camera speed: the wheels only say how fast they turn. Pinned against a rock
+too tall to climb they keep turning, and in curves the rover slides sideways; both
+used to carry the position estimate away (in the sim up to 2.7 m). With the camera
+speed in the EKF the worst error over a run is 0.2-0.45 m.
+
+`tip_guard` watches for trouble and stops the rover: tilt from the D435i accelerometer
+(> 10 deg for 0.3 s: climbing a rock, a wheel in a crater), wheels turning on the spot
+while the gyro says no turn, and wheels driving while the camera says the ground does
+not move (pinned). `travel_mission` then backs off the way it came (0.35 m, or turns
+back), the spot is marked in both costmaps (`hazard_layer`) and it plans again.
+`tip_guard` also hands the wheel odometry to the EKF (`/odom/checked`) with one fixed
+variance, worthless while pinned and firm while the wheels stand still.
+Light touches barely tilt the chassis (2-8 deg), so the tilt alarm only catches real
+climbs. Tune on the real rover from `ros2 topic echo /tip_guard/tilt` (normal driving
+on sand vs the 10 deg alarm) and `/camera/ground_flow` (must follow the true speed).
 
 On the rover, after the RC lock-in in the starting zone (centre at least 0.75 m from
 its walls), with the pose in the arena frame (origin = bottom-left corner of the PDF

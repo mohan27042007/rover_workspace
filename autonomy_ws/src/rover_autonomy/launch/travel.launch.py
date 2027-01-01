@@ -11,6 +11,8 @@ Simulation: ros2 launch rover_sim sim.launch.py autonomy:=true   (includes this 
 What runs:
     bringup        esp32_bridge (wheel odometry, NO odom TF), lidar, robot_state_publisher
     gyro_bias      D435i gyro with its bias measured (while still) and removed
+    tip_guard      D435i accel + gyro: rover tipping onto a rock / into a crater, or
+                   turning its wheels without turning -> stop event + hazard mark
     ekf            odom -> base_link from wheel speed + that gyro (config/ekf.yaml)
     arena_frame    map -> odom from the start pose, arena outline on /map
     arena_filter   sensors -> *_arena topics with everything at/outside the edge removed
@@ -60,6 +62,8 @@ def setup(context):
                               'odom_tf': 'false'}.items()))
     actions += [
         Node(package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
+             output='screen', parameters=[sim_time]),
+        Node(package='rover_autonomy', executable='tip_guard', name='tip_guard',
              output='screen', parameters=[sim_time]),
         Node(package='robot_localization', executable='ekf_node', name='ekf_filter_node',
              output='log', parameters=[cfg('ekf.yaml'), sim_time]),

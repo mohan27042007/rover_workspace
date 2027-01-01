@@ -15,7 +15,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, SetEnvironmentVariable
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 FASTDDS_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
@@ -103,6 +103,8 @@ def generate_launch_description():
                               description='D435i colour stream (front view for the Rover Control app)'),
         DeclareLaunchArgument('obstacles', default_value='true',
                               description='also run depth_obstacles'),
+        DeclareLaunchArgument('ground_flow', default_value='true',
+                              description='ground speed from the colour image (needs enable_color)'),
         DeclareLaunchArgument('rear_camera', default_value='true',
                               description='also run the Pi camera node (only captures while watched)'),
         OpaqueFunction(function=pin_to_link),
@@ -119,6 +121,16 @@ def generate_launch_description():
             namespace='camera', name='depth_obstacles', output='screen',
             parameters=[os.path.join(share, 'config', 'depth_obstacles.yaml')],
             condition=IfCondition(LaunchConfiguration('obstacles')),
+            respawn=True, respawn_delay=3.0,
+        ),
+        # ground speed from the colour image (optical mouse on the sand): tip_guard and the
+        # EKF on the main Pi use it. numpy only, a few % of one core.
+        Node(
+            package='rover_camera', executable='ground_flow',
+            namespace='camera', name='ground_flow', output='screen',
+            condition=IfCondition(PythonExpression([
+                "'", LaunchConfiguration('ground_flow'), "' == 'true' and '",
+                LaunchConfiguration('enable_color'), "' == 'true'"])),
             respawn=True, respawn_delay=3.0,
         ),
         Node(

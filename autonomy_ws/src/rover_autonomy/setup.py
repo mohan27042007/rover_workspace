@@ -29,6 +29,7 @@ setup(
             'arena_filter = rover_autonomy.arena_filter:main',
             'gyro_bias = rover_autonomy.gyro_bias:main',
             'travel_mission = rover_autonomy.travel_mission:main',
+            'tip_guard = rover_autonomy.tip_guard:main',
         ],
     },
 )

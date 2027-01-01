@@ -81,6 +81,13 @@ class TravelMission(BasicNavigator):
         self.costmap = None
         self.create_subscription(OccupancyGrid, '/global_costmap/costmap', self._on_costmap,
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        # tip_guard: the rover tipped (rock / crater) or stalled turning -> stop, back off
+        # the way it came, then plan again (tip_guard has marked the spot in the costmaps)
+        self.back_off_dist = float(p('back_off_dist', 0.35))
+        self.back_off_turn = float(p('back_off_turn', 0.35))
+        self.hazard_event = None
+        self.hazards = 0
+        self.create_subscription(String, '/tip_guard/event', self._on_hazard, 10)
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.t_start = None
@@ -98,6 +105,38 @@ class TravelMission(BasicNavigator):
 
     def _on_gyro_ready(self, msg):
         self.gyro_ready = msg.data
+
+    def _on_hazard(self, msg):
+        if self.hazard_event is None:
+            self.hazard_event = msg.data
+
+    def back_off(self, label):
+        """Stop, then undo the last bit of motion the way the rover came (the ground it
+        just covered is the one place it knows is clear behind it): reverse after driving
+        forward, forward after reversing, turn back after turning on the spot."""
+        event = self.hazard_event
+        parts = event.split()
+        kind, motion = (parts + ['?', 'still'])[:2]
+        self.hazards += 1
+        self.warn(f'[mission] {label}: {kind} while {motion} ({event}), stopping and backing off '
+                  f'(hazard {self.hazards})')
+        self.cancelTask()
+        self.sleep(0.5)
+        started = False
+        if motion == 'forward':
+            started = self.backup(backup_dist=self.back_off_dist, backup_speed=0.1, time_allowance=10)
+        elif motion == 'backward':
+            started = self.driveOnHeading(dist=self.back_off_dist, speed=0.1, time_allowance=10)
+        elif motion in ('spin_left', 'spin_right'):
+            turn = -self.back_off_turn if motion == 'spin_left' else self.back_off_turn
+            started = self.spin(spin_dist=turn, time_allowance=10)
+        if started:
+            while rclpy.ok() and not self.isTaskComplete():
+                pass
+            if self.getResult() != TaskResult.SUCCEEDED:
+                self.warn(f'[mission] {label}: the back-off stopped early ({self.getResult()})')
+        self.sleep(1.0)                      # the costmaps take in the new mark
+        self.hazard_event = None
 
     def _on_start(self, request, response):
         self.start_asked = True
@@ -180,7 +219,8 @@ class TravelMission(BasicNavigator):
 
     def drive(self, spot, label, cap=None):
         """One Nav2 goal. 'ok' when Nav2 reports success, 'blocked' when the spot turned
-        out to be blocked on the way (cancelled), else 'failed'."""
+        out to be blocked on the way (cancelled), 'hazard' when tip_guard stopped it (the
+        rover has backed off), else 'failed'."""
         x, y, yaw = spot
         limit = min(self.goal_timeout, self.run_time_left())
         if cap is not None:
@@ -188,11 +228,15 @@ class TravelMission(BasicNavigator):
         if limit <= 0:
             return 'failed'
         self.info(f'[mission] {label}: goal x={x:.2f} y={y:.2f} heading {math.degrees(yaw):.0f} deg')
+        self.hazard_event = None             # one from while standing still is stale
         if not self.goToPose(self.goal(x, y, yaw)):
             self.warn('[mission] Nav2 refused the goal')
             return 'failed'
         t0 = last_check = self.now()
         while rclpy.ok() and not self.isTaskComplete():
+            if self.hazard_event is not None:
+                self.back_off(label)
+                return 'hazard'
             now = self.now()
             if now - t0 > limit:
                 self.warn(f'[mission] {label}: no arrival in {limit:.0f} s, cancelling')
@@ -205,6 +249,9 @@ class TravelMission(BasicNavigator):
                               'choosing another')
                     self.cancelTask()
                     return 'blocked'
+        if self.hazard_event is not None:    # came in as the task ended
+            self.back_off(label)
+            return 'hazard'
         result = self.getResult()
         if result != TaskResult.SUCCEEDED:
             self.warn(f'[mission] {label}: Nav2 result {result}')
@@ -259,9 +306,11 @@ class TravelMission(BasicNavigator):
         if self.look_around:
             self.report('LOOK_AROUND')
             if self.spin(spin_dist=2 * math.pi, time_allowance=40):
-                while rclpy.ok() and not self.isTaskComplete():
+                while rclpy.ok() and not self.isTaskComplete() and self.hazard_event is None:
                     pass
-                if self.getResult() != TaskResult.SUCCEEDED:
+                if self.hazard_event is not None:
+                    self.back_off('look-around')
+                elif self.getResult() != TaskResult.SUCCEEDED:
                     self.warn('[mission] the look-around turn stopped early (something close)')
 
         # 1. start -> excavation zone, facing back toward the start (bucket into the zone).

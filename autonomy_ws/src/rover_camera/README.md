@@ -16,6 +16,7 @@ Ethernet cable.
 | `/camera/points_lite` | all valid points, every 4th pixel, in `base_link` | ≤ 12 Mbit/s |
 | `/camera/obstacles` | points 10–70 cm above the ground | small |
 | `/camera/drops` | points >10 cm below the ground (craters, edges) | small |
+| `/camera/ground_flow` | the rover's speed over the sand (forward + sideways, m/s) from the colour image (`ground_flow`, numpy only, a few % of one core; `ground_flow:=false` to switch off) | tiny |
 | `/camera/camera/color/image_raw` | colour, on by default (`enable_color:=false` to switch off); stays on the camera Pi | ~37 Mbit/s if pulled over the cable |
 | `/camera/camera/color/image_raw/compressed` | the front view: JPEG q50, 424×240, 15 Hz, made by the driver **only while someone watches** | ~1 Mbit/s |
 | `/rear_camera/image/compressed` | rear Pi camera, JPEG 320×240, 10 Hz, **only while someone watches** | ~0.5 Mbit/s |
@@ -158,8 +159,18 @@ marked. Tested 2026-12-31 on the brain with live camera data: the layer
 subscribed to all three and marked cells 0.4–1.8 m ahead.
 
 The gyro (`/camera/camera/gyro/sample`, 200 Hz, frame
-`camera_gyro_optical_frame`, TF via `base_link -> camera_link`) is ready for
-an EKF (robot_localization, imu_tools installed on the brain); not wired yet.
+`camera_gyro_optical_frame`, TF via `base_link -> camera_link`) gives the travel
+EKF its heading (bias removed by `rover_autonomy` `gyro_bias`), the accelerometer
+gives `tip_guard` its tilt, and `/camera/ground_flow` gives the EKF the real speed
+over the sand (see rover_autonomy/README.md, travel autonomy).
+
+`ground_flow` is an optical mouse: two 32x32 cm patches of sand ~1.3 m ahead are
+resampled top-down from the colour image (camera pose from TF, flat ground) and
+compared frame to frame by phase correlation. In the sim it follows the true speed
+within ~0.013 m/s. NOT yet checked on real sand: drive with teleop and compare
+`ros2 topic echo /camera/ground_flow` with what the rover really does (light, the
+rover's own shadow in the patch and blur are what could upset it). It logs how many
+frames it matched every 30 s.
 
 ## Measured Pi to Pi (2026-12-31, real D435i on USB 2, 5 min, received on the brain)
 

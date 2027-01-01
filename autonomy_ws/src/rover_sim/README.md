@@ -60,20 +60,32 @@ far (its whole turning circle must be clear) and re-checked while driving.
 Before each excavation stop it halts 0.6 m short of the zone facing in, so the camera
 maps the zone first.
 
-Last check (2027-01-01, 12 fields: the PDF's + seeds 1-11): 10 reached both zones, 6
-of them clean (250), 3 with one or two rock touches; seeds 1 and 7 (the tightest) did
-not finish. Known limits:
-- The position estimate drifts 0.1-0.4 m over a run (wheel slip; heading stays within
-  a few degrees thanks to the gyro). The rover is 0.78 m wide and needs gaps of about
-  1.3 m to pass reliably. The PDF's field leaves 1.9 m; random fields with 1.0-1.2 m
-  gaps end in a rock touch or the rover waiting (it stays put rather than squeeze).
-- Shallow craters (15 cm) are flagged only from close by: the camera marks ground more
-  than drop_z = 10 cm below the floor, and from far off it cannot see that deep into a
-  shallow bowl. The PDF field's crater at (8.49, 2.34), inside the excavation zone next
-  to the wall, is never marked: the rover turns beside it, slides in, and loses its
-  position. A steeper camera tilt should see into craters better: re-check once the
-  real tilt is measured (rover_camera/config/depth_obstacles.yaml, cam_pitch_deg).
-  `drop_z:=-0.06` tries a lower threshold in the sim (it did not fix this crater).
+Speed comes from the wheels and from the colour camera watching the sand go by
+(`ground_flow`, in the sim as on the rover), and `tip_guard` stops the rover and backs
+it off when it tilts, turns its wheels without turning, or is pinned (see
+rover_autonomy/README.md).
+
+Last check (2027-01-01 ~10:00, 12 fields: the PDF's + seeds 1-11): 10 reached both
+zones, 7 of them clean (250) including the PDF's; no crater entered and no edge
+touched on any field; seeds 6, 9 and 10 scored 190 (two light rock grazes each);
+seeds 1 and 7 (the tightest) never reached the excavation zone (no plan found, no
+touch). Worst position error per run 0.2-0.45 m (was up to 1.0 m before the camera
+speed; 2.7 m in a run pinned on a rock). Known limits:
+- Corner grazes when turning, mostly on the spot: the camera looks forward only, so a
+  rock beside the rover was mapped a while ago and the drift since then shifts it a
+  few cm; low round rocks are also mapped a little narrower than their base (only the
+  part > 10 cm tall is marked). 6 cm footprint padding instead of 3 was tried and made
+  one field worse (wedged, no plan), so it stays 3 cm.
+- Gaps near 1 m (seeds 1, 7): the planner finds no way through.
+- Shallow craters (15 cm) are flagged only from close by (the camera marks ground more
+  than drop_z = 10 cm below the floor). Re-check once the real camera tilt is measured
+  (rover_camera/config/depth_obstacles.yaml, cam_pitch_deg).
+- The sim cannot prove the camera speed on real sand (light, the rover's own shadow,
+  blur) or the real chassis's shaking: check both on the rover with teleop first.
+
+`start_error:=dx,dy,dheading_deg` gives the stack a deliberately wrong start pose.
+(A constant start error shifts the whole map the same way, so it misses the zones
+rather than hitting rocks.)
 
 A judge (`mission_judge`, checking only) scores the run against the true layout like
 the PDF does: rock hit -30, crater crossed -30, arena edge crossed -50 (a wall ram),

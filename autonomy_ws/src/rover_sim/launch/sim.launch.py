@@ -106,6 +106,9 @@ def setup(context):
         Node(package='rover_camera', executable='depth_obstacles', name='depth_obstacles',
              namespace='camera', output='screen',
              parameters=[cam_yaml, sim_time] + ([{'drop_z': float(arg('drop_z'))}] if arg('drop_z') else [])),
+        # ground speed from the colour camera (runs on the camera Pi on the real rover)
+        Node(package='rover_camera', executable='ground_flow', name='ground_flow',
+             namespace='camera', output='screen', parameters=[sim_time]),
         Node(package='rover_sim', executable='arena_markers', output='log',
              parameters=[{'layout_file': os.path.join(out, 'layout.yaml') if arg('show_truth') == 'true' else '',
                           **sim_time}]),
@@ -114,11 +117,16 @@ def setup(context):
         # The real travel stack, unchanged: EKF (odom -> base_link), arena frame locked in at
         # the start pose (on the real rover you give this pose after the RC lock-in), arena
         # filter, Nav2, mission. Plus a judge that scores the run against the true layout.
+        # start_error:=dx,dy,dheading_deg gives the stack a wrong start pose on purpose: the
+        # rover then believes it is somewhere it is not, as after drift (tests tip_guard)
+        ex, ey, eyaw = ([float(v) for v in arg('start_error').split(',')]
+                        if arg('start_error') else (0.0, 0.0, 0.0))
+        given = f'{sx + ex},{sy + ey},{syaw + math.radians(eyaw)}'
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory('rover_autonomy'), 'launch', 'travel.launch.py')),
             launch_arguments={'use_sim_time': 'true', 'bringup': 'false',
-                              'start_pose': f'{sx},{sy},{syaw}',
+                              'start_pose': given,
                               'mission': arg('mission'), 'autostart': 'true'}.items()))
         actions.append(Node(package='rover_sim', executable='mission_judge', output='screen',
                             parameters=[{'layout_file': os.path.join(out, 'layout.yaml'), **sim_time}]))
@@ -153,6 +161,10 @@ def generate_launch_description():
         DeclareLaunchArgument('drop_z', default_value='',
                               description='override the camera crater threshold (m, e.g. -0.06); '
                                           'empty = rover_camera/config/depth_obstacles.yaml'),
+        DeclareLaunchArgument('start_error', default_value='',
+                              description='with autonomy:=true: dx,dy,dheading_deg added to the '
+                                          'start pose the stack is given (a deliberate position '
+                                          'error, e.g. 0.5,0,0); empty = exact'),
         DeclareLaunchArgument('show_truth', default_value='true',
                               description='draw the true rocks/craters in RViz (checking only)'),
         DeclareLaunchArgument('out_dir', default_value='~/.ros/rover_sim/run'),

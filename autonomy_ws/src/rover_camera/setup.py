@@ -30,6 +30,7 @@ setup(
             'depth_obstacles = rover_camera.depth_obstacles:main',
             'calibrate_floor = rover_camera.calibrate_floor:main',
             'rear_camera = rover_camera.rear_camera:main',
+            'ground_flow = rover_camera.ground_flow:main',
         ],
     },
 )
