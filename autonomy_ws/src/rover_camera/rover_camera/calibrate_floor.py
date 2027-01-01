@@ -49,7 +49,7 @@ def fit_plane(pts, iters=300, tol=0.015, rng=np.random.default_rng(0)):
             best = inl
     p = pts[best]
     c = p.mean(axis=0)
-    n = np.linalg.svd(p - c)[2][-1]
+    n = np.linalg.svd(p - c, full_matrices=False)[2][-1]   # full U would be N x N (26 GB)
     d = -n @ c
     inl = np.abs(pts @ n + d) < tol
     return n, d, inl

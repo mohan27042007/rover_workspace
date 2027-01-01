@@ -31,6 +31,13 @@ class ArenaFilter(Node):
         self.length = float(self.declare_parameter('length', 9.0).value)
         self.width = float(self.declare_parameter('width', 5.0).value)
         self.margin = float(self.declare_parameter('inside_margin', 0.15).value)
+        # lidar beams ending on the rover itself (camera mount, frame: 0.14-0.29 m from the
+        # real lidar, 2027-01-01) would mark the rover's own cells as obstacles
+        self.body_x = float(self.declare_parameter('body_half_length', 0.37).value)
+        self.body_y = float(self.declare_parameter('body_half_width', 0.39).value)
+        self.body_x += float(self.declare_parameter('self_margin', 0.03).value)
+        self.body_y += float(self.get_parameter('self_margin').value)
+        self.self_removed = 0
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.scan_pub = self.create_publisher(LaserScan, '/scan_arena', qos_profile_sensor_data)
@@ -48,8 +55,11 @@ class ArenaFilter(Node):
 
     def to_map(self, frame):
         """(cos, sin, tx, ty) of frame -> map, or None before the arena is locked in."""
+        return self.to_frame('map', frame)
+
+    def to_frame(self, target, frame):
         try:
-            t = self.tf_buffer.lookup_transform('map', frame, Time())
+            t = self.tf_buffer.lookup_transform(target, frame, Time())
         except Exception:
             return None
         a = yaw_of(t.transform.rotation)
@@ -60,20 +70,26 @@ class ArenaFilter(Node):
         return (x >= m) & (x <= self.length - m) & (y >= m) & (y <= self.width - m)
 
     def on_scan(self, msg):
-        tf = self.to_map(msg.header.frame_id)
-        if tf is None:
-            self.scan_pub.publish(msg)
-            return
-        c, s, tx, ty = tf
         r = np.asarray(msg.ranges, dtype=np.float32)
         a = msg.angle_min + msg.angle_increment * np.arange(len(r), dtype=np.float32)
         ok = np.isfinite(r)
         rr = np.where(ok, r, 0.0)
         lx, ly = rr * np.cos(a), rr * np.sin(a)
-        mx, my = tx + c * lx - s * ly, ty + s * lx + c * ly
-        bad = ok & ~self.inside(mx, my)
-        self.removed += int(bad.sum())
-        r[bad] = np.inf
+        body = self.to_frame('base_link', msg.header.frame_id)
+        if body is not None:
+            c, s, tx, ty = body
+            bx, by = tx + c * lx - s * ly, ty + s * lx + c * ly
+            own = ok & (np.abs(bx) < self.body_x) & (np.abs(by) < self.body_y)
+            self.self_removed += int(own.sum())
+            r[own] = np.inf
+            ok &= ~own
+        tf = self.to_map(msg.header.frame_id)
+        if tf is not None:
+            c, s, tx, ty = tf
+            mx, my = tx + c * lx - s * ly, ty + s * lx + c * ly
+            bad = ok & ~self.inside(mx, my)
+            self.removed += int(bad.sum())
+            r[bad] = np.inf
         msg.ranges = r.tolist()
         self.scan_pub.publish(msg)
 
@@ -125,6 +141,10 @@ class ArenaFilter(Node):
             self.get_logger().info(f'removed {self.removed} sensor points at/outside the arena edge '
                                    f'in the last 30 s')
         self.removed = 0
+        if self.self_removed:
+            self.get_logger().info(f'removed {self.self_removed} lidar points on the rover itself '
+                                   f'in the last 30 s')
+        self.self_removed = 0
 
 
 def main():

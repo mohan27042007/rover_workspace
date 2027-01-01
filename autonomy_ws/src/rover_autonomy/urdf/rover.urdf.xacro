@@ -16,8 +16,10 @@
   <xacro:property name="laser_x"   value="0.25"/>
   <xacro:property name="laser_y"   value="0.0"/>
   <xacro:property name="laser_z"   value="0.37"/>
-  <!-- If obstacles in FRONT of the rover appear BEHIND it in RViz, set this to ${pi} -->
-  <xacro:property name="laser_yaw" value="0.0"/>
+  <!-- The RPLIDAR's 0 deg points to its motor tail, which faces the rover's back: a bag
+       0.9 m in front of the rover (seen by the depth camera) showed up at 180 deg in
+       /scan (2027-01-01). So pi. A plain number: rover_sim reads it with float(). -->
+  <xacro:property name="laser_yaw" value="3.14159265"/>
   <!-- =================================================================== -->
 
   <link name="base_link"/>
