@@ -67,6 +67,18 @@ def model(urdf_props, cam, start, name='rover'):
     body_bottom, body_top = 0.10, min(0.35, lz - 0.02)
     bh = body_top - body_bottom
     bz = body_bottom + bh / 2
+    # what the cameras SEE of the body: kept under their lowest view ray at the body's
+    # front edge. The real deck is below it (the D435i sees open floor at the bottom of
+    # its view); a full-height box filled the bottom third of the image with the
+    # calibrated camera (0.432 m, 23.7 deg) and the ground speed read 12 % short.
+    # Collision and mass keep the full box.
+    def lowest_ray(hfov, w, h):                # degrees below the optical axis
+        return math.degrees(math.atan(math.tan(hfov / 2) * h / w))
+    dip = math.radians(cam['cam_pitch_deg'] + max(lowest_ray(1.2043, 424, 240),
+                                                 lowest_ray(1.5184, 480, 270)))
+    vis_top = max(body_bottom + 0.03, min(body_top, cz - max(L / 2 - cx, 0.0) * math.tan(dip) - 0.01))
+    vh = vis_top - body_bottom
+    vz = body_bottom + vh / 2
     m_body = 30.0
     ixx, iyy, izz = _box_inertia(m_body, L, W, bh)
 
@@ -114,8 +126,8 @@ def model(urdf_props, cam, start, name='rover'):
           <geometry><box><size>{L} {W} {bh:.3f}</size></box></geometry>
         </collision>
         <visual name="chassis">
-          <pose>0 0 {bz:.3f} 0 0 0</pose>
-          <geometry><box><size>{L} {W} {bh:.3f}</size></box></geometry>
+          <pose>0 0 {vz:.3f} 0 0 0</pose>
+          <geometry><box><size>{L} {W} {vh:.3f}</size></box></geometry>
           <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.95 0.75 0.15 1</diffuse></material>
         </visual>
         <visual name="lidar_visual">
