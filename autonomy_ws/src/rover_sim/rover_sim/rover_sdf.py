@@ -177,6 +177,23 @@ def model(urdf_props, cam, start, name='rover'):
           </camera>
         </sensor>
 
+        <!-- gyro at 200 Hz and accel at 100 Hz, as rover_camera/config/realsense.yaml
+             runs the real D435i (gyro_fps 200, accel_fps 100) -->
+        <sensor name="accel" type="imu">
+          <pose>{cx} {cy} {cz} {ir:.5f} {ip:.5f} {iy:.5f}</pose>
+          <topic>camera/accel</topic>
+          <gz_frame_id>camera_gyro_optical_frame</gz_frame_id>
+          <update_rate>100</update_rate>
+          <always_on>true</always_on>
+          <imu>
+            <linear_acceleration>
+              <x><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></z>
+            </linear_acceleration>
+          </imu>
+        </sensor>
+
         <sensor name="imu" type="imu">
           <pose>{cx} {cy} {cz} {ir:.5f} {ip:.5f} {iy:.5f}</pose>
           <topic>camera/imu</topic>

@@ -22,6 +22,8 @@ import math
 import os
 import time
 
+import yaml
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, IncludeLaunchDescription,
@@ -89,12 +91,25 @@ def setup(context):
                                '--frame-id', parent, '--child-frame-id', child])
     optical = dict(roll=-math.pi / 2, yaw=-math.pi / 2)
 
+    bridge_cfg = os.path.join(pkg, 'config', 'bridge.yaml')
+    clock_hz = arg('clock_hz')
+    if clock_hz:
+        # Gazebo's clock to /clock_gz, thinned to /clock by clock_relay (see there)
+        with open(bridge_cfg) as f:
+            entries = yaml.safe_load(f)
+        for e in entries:
+            if e['ros_topic_name'] == '/clock':
+                e['ros_topic_name'] = '/clock_gz'
+        bridge_cfg = os.path.join(out, 'bridge.yaml')
+        with open(bridge_cfg, 'w') as f:
+            yaml.safe_dump(entries, f)
+
     actions = [
         LogInfo(msg=summary),
         gz,
         RegisterEventHandler(OnProcessExit(target_action=gz, on_exit=[EmitEvent(event=Shutdown())])),
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='gz_bridge', output='log',
-             parameters=[{'config_file': os.path.join(pkg, 'config', 'bridge.yaml'), **sim_time}]),
+             parameters=[{'config_file': bridge_cfg, **sim_time}]),
         Node(package='robot_state_publisher', executable='robot_state_publisher', output='log',
              parameters=[{'robot_description': ParameterValue(Command(['xacro ', urdf]), value_type=str),
                           **sim_time}]),
@@ -141,6 +156,9 @@ def setup(context):
     if arg('rviz').lower() == 'true':
         actions.append(Node(package='rviz2', executable='rviz2', output='log',
                             arguments=['-d', os.path.join(pkg, 'rviz', 'sim.rviz')], parameters=[sim_time]))
+    if clock_hz:
+        actions.append(Node(package='rover_sim', executable='clock_relay', output='log',
+                            parameters=[{'rate': float(clock_hz)}]))
     return actions
 
 
@@ -167,6 +185,10 @@ def generate_launch_description():
                                           'error, e.g. 0.5,0,0); empty = exact'),
         DeclareLaunchArgument('show_truth', default_value='true',
                               description='draw the true rocks/craters in RViz (checking only)'),
+        DeclareLaunchArgument('clock_hz', default_value='',
+                              description='publish the sim clock at this rate (e.g. 100) instead '
+                                          'of every physics step (~500 Hz): lighter, closer to the '
+                                          "real rover's load; empty = every step"),
         DeclareLaunchArgument('out_dir', default_value='~/.ros/rover_sim/run'),
         OpaqueFunction(function=setup),
     ])

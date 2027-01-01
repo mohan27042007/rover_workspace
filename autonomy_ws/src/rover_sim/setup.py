@@ -25,6 +25,7 @@ setup(
         'console_scripts': [
             'arena_markers = rover_sim.arena_markers:main',
             'mission_judge = rover_sim.mission_judge:main',
+            'clock_relay = rover_sim.clock_relay:main',
         ],
     },
 )

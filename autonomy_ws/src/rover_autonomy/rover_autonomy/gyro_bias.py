@@ -7,9 +7,15 @@ standing still (lock-in in the starting zone, the digging stop) and subtracts it
 
   in:  /camera/camera/gyro/sample   (raw, camera_gyro_optical_frame)
        /odom                        (wheel odometry: tells when the rover is still)
-  out: /imu/gyro                    (same message, bias removed, covariance filled in)
+  out: /imu/gyro                    (bias removed, covariance filled in; the mean of the
+                                     samples since the last one, at publish_rate = 50 Hz:
+                                     the EKF runs at 30 Hz, and 200 messages/s in every
+                                     Python node that reads it overloaded a Pi 4 (sim with
+                                     Pi-sized CPU caps, 2027-01-01))
        /imu/gyro_ready              (latched Bool: true once the bias is measured)
 """
+from collections import deque
+
 import numpy as np
 import rclpy
 from nav_msgs.msg import Odometry
@@ -26,6 +32,17 @@ class GyroBias(Node):
         self.need = int(self.declare_parameter('samples_needed', 400).value)         # 2 s at 200 Hz
         self.window = int(self.declare_parameter('window', 4000).value)              # 20 s
         self.var = float(self.declare_parameter('rate_variance', 4e-4).value)
+        # a still rover's gyro reads only its bias (a few mrad/s) + noise: never count a
+        # sample faster than this as "still" (turning on the spot is ~0.8 rad/s)
+        self.quiet = float(self.declare_parameter('still_max_rate', 0.05).value)     # rad/s
+        # odometry may arrive this much later than the gyro (a loaded Pi, the network)
+        self.confirm = float(self.declare_parameter('odom_max_lag', 0.5).value)       # s
+        self.pending = deque(maxlen=600)      # (arrival, w): waiting for odometry to confirm
+        self.still_since = None               # arrival of the first "still" odometry
+        self.period = 1.0 / float(self.declare_parameter('publish_rate', 50.0).value)   # s
+        self.out_sum = np.zeros(3)
+        self.out_n = 0
+        self.t_out = None                    # stamp of the last /imu/gyro
         self.pub = self.create_publisher(Imu, '/imu/gyro', qos_profile_sensor_data)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.ready_pub = self.create_publisher(Bool, '/imu/gyro_ready', latched)
@@ -35,7 +52,6 @@ class GyroBias(Node):
         self.bias = np.zeros(3)
         self.sum = np.zeros(3)
         self.count = 0
-        self.still_since = None
         self.ready = False
         self.reported = None
         self.create_timer(5.0, self.report)
@@ -45,29 +61,55 @@ class GyroBias(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def on_odom(self, msg):
+        """A gyro sample counts toward the bias only if "still" odometry keeps coming for
+        odom_max_lag after the sample came in. Odometry can arrive late (a loaded Pi);
+        counting each sample as soon as it came put the first part of every turn on the
+        spot into the bias (0.005 rad/s, 20 deg of heading in 75 s; sim with Pi-sized
+        CPU caps, 2027-01-01). Arrival times on this Pi's own clock: no need for the
+        camera Pi's clock to match."""
         t = msg.twist.twist
+        now = self.now()
         still = abs(t.linear.x) < 0.005 and abs(t.angular.z) < 0.01
         if not still:
             self.still_since = None
-        elif self.still_since is None:
-            self.still_since = self.now()
+            self.pending.clear()                 # the last odom_max_lag may be motion
+            return
+        if self.still_since is None:
+            self.still_since = now
+        while self.pending and self.pending[0][0] <= now - self.confirm:
+            ta, w = self.pending.popleft()
+            if ta - self.still_since >= self.still_after:
+                self.add_still(w)
+
+    def add_still(self, w):
+        if np.abs(w - self.bias).max() > self.quiet and (self.ready or np.abs(w).max() > self.quiet):
+            return                               # moving after all
+        if self.count >= self.window:            # keep a running window
+            self.sum *= (self.window - 1) / self.window
+            self.count = self.window - 1
+        self.sum += w
+        self.count += 1
+        if self.count >= self.need:
+            self.bias = self.sum / self.count
+            if not self.ready:
+                self.ready = True
+                self.ready_pub.publish(Bool(data=True))
+                self.get_logger().info('gyro bias measured: %+.4f %+.4f %+.4f rad/s (ready)'
+                                       % tuple(self.bias))
 
     def on_gyro(self, msg):
         w = np.array([msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z])
-        if self.still_since is not None and self.now() - self.still_since >= self.still_after:
-            if self.count >= self.window:            # keep a running window
-                self.sum *= (self.window - 1) / self.window
-                self.count = self.window - 1
-            self.sum += w
-            self.count += 1
-            if self.count >= self.need:
-                self.bias = self.sum / self.count
-                if not self.ready:
-                    self.ready = True
-                    self.ready_pub.publish(Bool(data=True))
-                    self.get_logger().info('gyro bias measured: %+.4f %+.4f %+.4f rad/s (ready)'
-                                           % tuple(self.bias))
-        w = w - self.bias
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if self.still_since is not None:
+            self.pending.append((self.now(), w))  # counted once odometry confirms (on_odom)
+        self.out_sum += w - self.bias
+        self.out_n += 1
+        if self.t_out is not None and 0.0 <= t - self.t_out < self.period * 0.95:
+            return
+        self.t_out = t
+        w = self.out_sum / self.out_n
+        self.out_sum[:] = 0.0
+        self.out_n = 0
         msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z = (float(v) for v in w)
         msg.angular_velocity_covariance = [self.var, 0.0, 0.0, 0.0, self.var, 0.0, 0.0, 0.0, self.var]
         msg.orientation_covariance[0] = -1.0          # no orientation in this message

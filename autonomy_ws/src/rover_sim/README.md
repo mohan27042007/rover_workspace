@@ -28,6 +28,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 | `gui:=false rviz:=false` | no windows (tests) |
 | `show_truth:=false` | do not draw the true rocks/craters in RViz |
 | `known_start:=false` | do not publish `map -> odom` at the true start (for testing localisation) |
+| `clock_hz:=100` | sim clock at 100 Hz instead of every physics step (~500 Hz): every node handles every clock message, a load the real rover does not have; lighter on the laptop |
 
 Each launch prints the seed and start pose and writes the world and `layout.yaml`
 (true positions of everything) to `~/.ros/rover_sim/run/`.
@@ -64,6 +65,14 @@ Speed comes from the wheels and from the colour camera watching the sand go by
 (`ground_flow`, in the sim as on the rover), and `tip_guard` stops the rover and backs
 it off when it tilts, turns its wheels without turning, or is pinned (see
 rover_autonomy/README.md).
+
+Evening check (2027-01-01, after the Pi-load fixes: 50 Hz gyro, one Nav2 process,
+gyro bias by arrival + lag, EKF lagged data): PDF + seeds 1-11 gave 9 x 250, seed 9
+220 (one touch at its 1.02 m gap, from a free_start move, fixed since), seeds 1 and
+10 0 (no touch; tight gaps), seed 7 0. Start pose 10 cm / 3-4 deg off: 3 of 3 x 250.
+Nav2 + rover nodes capped to Pi 4 speed (cgroups): seeds 4, 10 and the PDF's 250,
+seed 6 250, seed 12 0 (stuck, no touch); before the gyro fix the same caps gave
+0.5-1.7 m of position error and edge touches.
 
 Last check (2027-01-01 afternoon, 12 fields: the PDF's + seeds 1-11): 11 reached both
 zones clean (250), the PDF's included; no rock touched, no crater entered and no edge

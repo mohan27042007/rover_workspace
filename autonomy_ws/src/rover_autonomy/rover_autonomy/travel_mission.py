@@ -319,31 +319,46 @@ class TravelMission(BasicNavigator):
         u = c * (pts[:, 0] - x) + s * (pts[:, 1] - y)
         v = -s * (pts[:, 0] - x) + c * (pts[:, 1] - y)
         pad = self.padding
-        free_pts = pts[~((np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad))]
+        in_pad = (np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad)
+        free_pts = pts[~in_pad]
+        # marks in the padding ring are a rock right at the body: they stay obstacles for
+        # the unpadded body (a forward move once pushed a corner into such a rock; sim,
+        # seed 9). Only marks under the body itself are passed over.
+        ring_pts = pts[in_pad & ~((np.abs(u) < self.half_len) & (np.abs(v) < self.half_wid))]
+
+        def clear(px, py, a):
+            return self.body_clear(px, py, a, free_pts, pad) and self.body_clear(px, py, a, ring_pts, 0.0)
+        # with the planner's verdict: 5 cm more than it needs if some move gives that,
+        # else just what it needs (a 1.17 m gap between craters gave no 5 cm anywhere;
+        # sim, seed 1). Backing up goes up to 0.8 m, over its own track only.
         best = None
-        for k_h, h in enumerate([yaw] + LATTICE_HEADINGS):
-            d = angle_diff(h, yaw)
-            if k_h and abs(d) < 0.03:
-                continue
-            sweep = np.linspace(yaw, yaw + d, max(2, int(abs(d) / 0.05) + 1))[1:]
-            if abs(d) >= 0.03 and not all(self.body_clear(x, y, a, free_pts, pad) for a in sweep):
-                continue
-            ch, sh = math.cos(h), math.sin(h)
-            turned = abs(d) >= 0.03
-            for moves in (((0.0,) if turned and not must_move else ()) + (0.15, 0.3),
-                          () if turned else (-0.15, -0.3)):
-                for dist in moves:
-                    steps = np.linspace(0.05, abs(dist), 4) * math.copysign(1, dist) if dist else []
-                    if dist < 0 and not all(self.on_own_track(x + k * ch, y + k * sh, yaw) for k in steps):
-                        break                # off its own track: no blind reversing
-                    if not all(self.body_clear(x + k * ch, y + k * sh, h, free_pts, pad) for k in steps):
-                        break                # a longer move this way is blocked as well
-                    if not self.planner_start_clear(x + dist * ch, y + dist * sh, h, pts, extra):
-                        continue
-                    cost = abs(d) + 3.0 * abs(dist) + (0.5 if dist < 0 else 0.0)
-                    if best is None or cost < best[0]:
-                        best = (cost, d, dist)
-                    break                    # the shortest move this way is enough
+        for ex in ((extra, 0.0) if extra else (0.0,)):
+            if best is not None:
+                break
+            for k_h, h in enumerate([yaw] + LATTICE_HEADINGS):
+                d = angle_diff(h, yaw)
+                if k_h and abs(d) < 0.03:
+                    continue
+                sweep = np.linspace(yaw, yaw + d, max(2, int(abs(d) / 0.05) + 1))[1:]
+                if abs(d) >= 0.03 and not all(clear(x, y, a) for a in sweep):
+                    continue
+                ch, sh = math.cos(h), math.sin(h)
+                turned = abs(d) >= 0.03
+                for moves in (((0.0,) if turned and not must_move else ()) + (0.15, 0.3),
+                              () if turned else (-0.15, -0.3, -0.5, -0.8)):
+                    for dist in moves:
+                        steps = (np.append(np.arange(0.05, abs(dist), 0.1), abs(dist)) * math.copysign(1, dist)
+                                 if dist else [])
+                        if dist < 0 and not all(self.on_own_track(x + k * ch, y + k * sh, yaw) for k in steps):
+                            break                # off its own track: no blind reversing
+                        if not all(clear(x + k * ch, y + k * sh, h) for k in steps):
+                            break                # a longer move this way is blocked as well
+                        if not self.planner_start_clear(x + dist * ch, y + dist * sh, h, pts, ex):
+                            continue
+                        cost = abs(d) + 3.0 * abs(dist) + (0.5 if dist < 0 else 0.0)
+                        if best is None or cost < best[0]:
+                            best = (cost, d, dist)
+                        break                    # the shortest move this way is enough
         if best is None:
             self.warn(f'[mission] {label}: {why} and no turn or short move frees it')
             return False
@@ -354,8 +369,9 @@ class TravelMission(BasicNavigator):
             while rclpy.ok() and not self.isTaskComplete():
                 pass
         if dist:
-            ok = (self.backup(backup_dist=-dist, backup_speed=0.08, time_allowance=10) if dist < 0
-                  else self.driveOnHeading(dist=dist, speed=0.08, time_allowance=10))
+            allow = int(abs(dist) / 0.08 + 6)
+            ok = (self.backup(backup_dist=-dist, backup_speed=0.08, time_allowance=allow) if dist < 0
+                  else self.driveOnHeading(dist=dist, speed=0.08, time_allowance=allow))
             if ok:
                 while rclpy.ok() and not self.isTaskComplete():
                     pass

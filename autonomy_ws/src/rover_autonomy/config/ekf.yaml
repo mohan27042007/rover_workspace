@@ -12,6 +12,14 @@ ekf_filter_node:
     use_sim_time: false
     frequency: 30.0
     sensor_timeout: 0.2
+    # Measurements come in late: the camera speed (ground_flow, camera Pi) is stamped
+    # with the frame's capture time and arrives after processing + the Ethernet hop,
+    # often more than one EKF step (33 ms) later. Without this the EKF silently drops
+    # every measurement older than its last update: on a loaded Pi it lost the camera
+    # speed, ran on slipping wheels and drifted 0.5-1.5 m (sim with Pi-sized CPU caps,
+    # 2027-01-01). With it, late measurements are fused at their own time.
+    smooth_lagged_data: true
+    history_length: 1.0
     two_d_mode: true
     publish_tf: true
     map_frame: map

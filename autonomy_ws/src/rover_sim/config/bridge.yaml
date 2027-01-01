@@ -54,7 +54,7 @@
   gz_type_name: gz.msgs.IMU
   direction: GZ_TO_ROS
 - ros_topic_name: /camera/camera/accel/sample
-  gz_topic_name: /camera/imu
+  gz_topic_name: /camera/accel
   ros_type_name: sensor_msgs/msg/Imu
   gz_type_name: gz.msgs.IMU
   direction: GZ_TO_ROS

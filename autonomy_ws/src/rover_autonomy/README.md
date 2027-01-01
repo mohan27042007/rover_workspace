@@ -197,6 +197,24 @@ Staying off rocks beside the rover (each touch is -30; all found in the sim, 202
   checked move that gives a clear start: a turn on the spot and/or up to 0.3 m forward,
   or back up only over its own track (nothing watches behind the rover).
 
+Brain Pi CPU (Pi 4): tested in the sim with every rover node capped by Linux cgroups
+to a Pi 4's speed (4 cores at ~1/10 of a laptop core each; camera nodes capped like
+the camera Pi). With 8 separate Nav2 processes and a 200 Hz gyro topic the brain was
+about 2x overloaded: the position error grew to 0.7-1.5 m and the rover touched the
+edge. Now `gyro_bias` publishes `/imu/gyro` as the 50 Hz mean of the 200 Hz samples
+(the EKF runs at 30 Hz) and all Nav2 servers run in one process (`nav2.launch.py`,
+`use_composition:=false` for one process each). Two things a loaded Pi broke, fixed:
+- `gyro_bias` counted gyro samples as "standing still" as soon as they came in, but
+  the wheel odometry came in late, so the start of every turn on the spot went into
+  the bias: 0.3 deg/s of heading drift, 1-1.7 m off by the end. It now counts a
+  sample only once "still" odometry has kept coming for 0.5 s after it (this Pi's
+  clock only) and never one turning faster than 0.05 rad/s.
+- the EKF drops measurements older than its last step (33 ms) unless
+  `smooth_lagged_data` is on; the camera speed comes from the camera Pi late. On now
+  (`config/ekf.yaml`, 1 s of history).
+Check on the real Pi with `htop` during a run: if it sits near 400 %, tell someone
+before the competition.
+
 On the rover, after the RC lock-in in the starting zone (centre at least 0.75 m from
 its walls), with the pose in the arena frame (origin = bottom-left corner of the PDF
 drawing, x along the 9 m side, heading in radians, 0 = facing the excavation side):
