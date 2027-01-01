@@ -65,21 +65,26 @@ Speed comes from the wheels and from the colour camera watching the sand go by
 it off when it tilts, turns its wheels without turning, or is pinned (see
 rover_autonomy/README.md).
 
-Last check (2027-01-01 ~10:00, 12 fields: the PDF's + seeds 1-11): 10 reached both
-zones, 7 of them clean (250) including the PDF's; no crater entered and no edge
-touched on any field; seeds 6, 9 and 10 scored 190 (two light rock grazes each);
-seeds 1 and 7 (the tightest) never reached the excavation zone (no plan found, no
-touch). Worst position error per run 0.2-0.45 m (was up to 1.0 m before the camera
-speed; 2.7 m in a run pinned on a rock). Known limits:
-- Corner grazes when turning, mostly on the spot: the camera looks forward only, so a
-  rock beside the rover was mapped a while ago and the drift since then shifts it a
-  few cm; low round rocks are also mapped a little narrower than their base (only the
-  part > 10 cm tall is marked). 6 cm footprint padding instead of 3 was tried and made
-  one field worse (wedged, no plan), so it stays 3 cm.
-- Gaps near 1 m (seeds 1, 7): the planner finds no way through.
-- Shallow craters (15 cm) are flagged only from close by (the camera marks ground more
-  than drop_z = 10 cm below the floor). Re-check once the real camera tilt is measured
-  (rover_camera/config/depth_obstacles.yaml, cam_pitch_deg).
+Last check (2027-01-01 afternoon, 12 fields: the PDF's + seeds 1-11): 11 reached both
+zones clean (250), the PDF's included; no rock touched, no crater entered and no edge
+touched on any field. Seed 7 stopped safely at 0: its only route passes 0.83 m between
+a rock and the arena edge, less than the 0.78 m rover plus its padding, so the planner
+finds no path and the rover waits instead of squeezing past. Three new fields after
+that (seeds 12-14): 12 and 14 clean (250); 13 (widest route 1.07 m) stopped safely at
+0. Fields whose widest route is ~1.0-1.1 m are borderline (seed 9, 1.02 m, got through;
+7 and 13 did not). Worst position error per run 0.08-0.40 m. Fixed on the way there (all found in these runs, all apply to the
+real rover too): rocks vanishing from the map (2D camera layer, now 3D), craters
+mapped ~50 % too wide (now their true size from 0.6 m and 1.5 m), recovery turns on
+the spot swinging corners into rocks (now wait only), the rover wedged beside rocks
+for minutes (planner vs controller padding, start freeing), and a sim bug that hid
+every excavation-zone crater from the depth camera (below). See rover_autonomy/README.md,
+"Staying off rocks". Known limits:
+- Gaps narrower than ~0.9 m (rover 0.78 m + padding) are not driven through, and the
+  map can close a gap a few cm wider: mapped rocks reach ~3-5 cm past their base,
+  and position error (up to 0.4 m over a run) moves marks seen long ago.
+- Shallow craters (15 cm) are flagged only where the bowl is more than drop_z = 10 cm
+  deep; the outer ring comes from an 8 cm grow. Re-check once the real camera tilt is
+  measured (rover_camera/config/depth_obstacles.yaml, cam_pitch_deg).
 - The sim cannot prove the camera speed on real sand (light, the rover's own shadow,
   blur) or the real chassis's shaking: check both on the rover with teleop first.
 
@@ -122,8 +127,11 @@ x = X, y = 5 - Y.)
   across is blocked, so it has to steer (the PDF's "slalom").
 - The rover starts at a random position **and heading** inside the starting zone, at
   least 0.75 m from its two walls (where the operator RCs it before the lock-in).
-- The coloured zone markings are visible in Gazebo and RViz but **not** to the rover's
-  sensors (Gazebo visibility flags).
+- The zone markings in Gazebo are thin coloured outlines lying on the sand (like tape);
+  RViz shows the zones filled. The colour camera and the lidar do not see them
+  (visibility flags), but this Gazebo's **depth** camera ignores those flags: the
+  earlier filled zone boxes, 1 cm above the sand, hid every crater in the excavation
+  zone from it (found 2027-01-01). Outlines lie over no crater.
 
 ## The rover
 

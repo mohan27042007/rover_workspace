@@ -8,8 +8,13 @@ Everything is generated into one folder per run (default ~/.ros/rover_sim/<name>
     layout.yaml     where every rock and crater is (ground truth, for checking runs)
 
 There are NO walls, on purpose (rules: walls must not be used for navigation).
-The zone markings are drawn with visibility flag 0x2 and every rover sensor uses
-visibility mask 0x1, so the GUI shows them but the lidar and cameras do not.
+The zone markings are thin outlines lying on the sand (4 cm wide, 2 mm high, like
+tape), drawn with visibility flag 0x2 while every rover sensor uses visibility mask
+0x1. The colour camera and the lidar honour the mask; the DEPTH camera does not (gz
+Harmonic, checked 2027-01-01): filled zone boxes floating 1 cm up hid every crater in
+the excavation zone from it. Outlines cross no crater (craters keep >= 5 cm off zone
+borders: obstacle zone >= 5 cm, excavation zone >= 1 cm off the 4 cm strip),
+and a 2 mm step is below the depth noise. RViz shows the zones filled.
 """
 import math
 import os
@@ -141,7 +146,7 @@ def write_textures(out):
     Image.fromarray(flat, 'RGB').save(os.path.join(out, 'sand_normal.png'))
 
 
-def _box_visual(name, x, y, sx, sy, rgba, z=0.012, transparency=0.55):
+def _box_visual(name, x, y, sx, sy, rgba, z=0.001, transparency=0.0):
     r, g, b, a = rgba
     return f"""
       <visual name="{name}">
@@ -158,20 +163,22 @@ def markings_sdf():
     colours = {'start': (0.3, 0.9, 0.3, 1), 'construction': (0.3, 0.45, 0.95, 1),
                'excavation': (0.95, 0.4, 0.8, 1), 'berm_target': (0.9, 0.15, 0.15, 1)}
     vis = []
-    for name, rgba in colours.items():
-        x0, y0, x1, y1 = A.ZONES[name]
-        vis.append(_box_visual(name, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, rgba,
-                               z=0.014 if name == 'berm_target' else 0.012))
-    # arena edge (where the walls would be: the rover must stay inside)
     w = 0.04
-    for i, (x, y, sx, sy) in enumerate([(A.LENGTH / 2, 0, A.LENGTH + w, w),
-                                        (A.LENGTH / 2, A.WIDTH, A.LENGTH + w, w),
-                                        (0, A.WIDTH / 2, w, A.WIDTH), (A.LENGTH, A.WIDTH / 2, w, A.WIDTH)]):
-        vis.append(_box_visual(f'edge_{i}', x, y, sx, sy, (1, 1, 1, 1), transparency=0.0))
+
+    def outline(name, x0, y0, x1, y1, rgba, inset):
+        # a strip just inside each side, so neighbouring zones' lines don't overlap
+        a, b, c, d = x0 + inset, y0 + inset, x1 - inset, y1 - inset
+        for k, (x, y, sx, sy) in enumerate([((a + c) / 2, b, c - a, w), ((a + c) / 2, d, c - a, w),
+                                            (a, (b + d) / 2, w, d - b), (c, (b + d) / 2, w, d - b)]):
+            vis.append(_box_visual(f'{name}_{k}', x, y, sx, sy, rgba))
+    for name, rgba in colours.items():
+        outline(name, *A.ZONES[name], rgba, w / 2)     # 0-4 cm inside the border
+    # arena edge (where the walls would be: the rover must stay inside)
+    outline('edge', 0.0, 0.0, A.LENGTH, A.WIDTH, (1, 1, 1, 1), 0.0)
     # berm midpoint
     bx, by = A.BERM_CENTRE
-    vis.append(_box_visual('berm_mid_a', bx, by, 0.15, 0.02, (1, 1, 1, 1), z=0.016, transparency=0.0))
-    vis.append(_box_visual('berm_mid_b', bx, by, 0.02, 0.15, (1, 1, 1, 1), z=0.016, transparency=0.0))
+    vis.append(_box_visual('berm_mid_a', bx, by, 0.15, 0.02, (1, 1, 1, 1)))
+    vis.append(_box_visual('berm_mid_b', bx, by, 0.02, 0.15, (1, 1, 1, 1)))
     return f"""
     <model name="zone_markings">
       <static>true</static>

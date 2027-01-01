@@ -9,7 +9,8 @@ Output (all in `target_frame`, default base_link = ground under rover centre):
                        for costmap clearing)
   /camera/obstacles    points between obstacle_min_z and obstacle_max_z above
                        the ground (boulders, people, walls)
-  /camera/drops        points below drop_z (ground falls away: crater, edge)
+  /camera/drops        points below drop_z (ground falls away: crater, edge),
+                       plus the part of a crater hidden behind its near rim
 
 The camera pose on the rover (cam_x, cam_y, cam_z, cam_pitch_deg) is a
 PLACEHOLDER until the camera is mounted and measured. Wrong values tilt the
@@ -101,6 +102,51 @@ class DepthObstacles(Node):
         self.info_key = key
         self.get_logger().info(f'camera_info {msg.width}x{msg.height}: {uu.size} points per frame after stride')
 
+    FILL_MAX = 0.5       # m: a crater is at most 50 cm across (rules)
+    FILL_STEP = 0.04     # m between fill points (costmap cells are 5 cm)
+    FILL_Z = -0.6        # z of fill points: tells arena_filter not to grow them (they reach
+                         # the rim already); real drops are never that deep in the arena
+
+    def hidden_crater_part(self, GX, GY, GZ, valid):
+        """Drop points for the part of a crater the camera cannot see. From the camera
+        (~0.55 m up) the near inner wall of a crater hides behind its rim, so only the far
+        wall shows as a drop. In each image column (one bearing), walking outward from the
+        rover: where a drop pixel's nearest valid pixel below it is ordinary ground, the
+        sand between the two was hidden, so it is filled with drop points along that
+        bearing, at most FILL_MAX back. Nothing is filled where the rover sees the whole
+        bowl, so craters are not mapped bigger than they are (the earlier fill copied
+        every drop 30 cm back and mapped 46 cm craters ~70 cm wide; sim 2027-01-01)."""
+        with np.errstate(invalid='ignore'):
+            drop = valid & (GZ < self.drop_z)
+        if not drop.any():
+            return np.empty((0, 3), np.float32)
+        h, w = valid.shape
+        # rows from the bottom of the image (nearest ground) up
+        V, D = valid[::-1], drop[::-1]
+        X, Y = GX[::-1], GY[::-1]
+        idx = np.where(V, np.arange(h)[:, None], -1)
+        below = np.vstack((np.full((1, w), -1), np.maximum.accumulate(idx, axis=0)[:-1]))
+        ii, jj = np.nonzero(D & (below >= 0))
+        pp = below[ii, jj]
+        keep = ~D[pp, jj]                          # the pixel below is ground, not crater
+        ii, jj, pp = ii[keep], jj[keep], pp[keep]
+        if not len(ii):
+            return np.empty((0, 3), np.float32)
+        dx, dy = X[ii, jj] - self.cam_x, Y[ii, jj] - self.cam_y
+        d_far = np.hypot(dx, dy)
+        d_near = np.hypot(X[pp, jj] - self.cam_x, Y[pp, jj] - self.cam_y)
+        start = np.maximum(d_near + 0.02, d_far - self.FILL_MAX)
+        out = []
+        for k in range(1, int(self.FILL_MAX / self.FILL_STEP) + 1):
+            dk = d_far - k * self.FILL_STEP
+            m = dk > start
+            if not m.any():
+                break
+            f = dk[m] / d_far[m]
+            out.append(np.stack((self.cam_x + dx[m] * f, self.cam_y + dy[m] * f,
+                                 np.full(int(m.sum()), self.FILL_Z)), axis=1))
+        return np.concatenate(out).astype(np.float32) if out else np.empty((0, 3), np.float32)
+
     def on_depth(self, msg):
         if self.rays is None:
             return
@@ -121,15 +167,17 @@ class DepthObstacles(Node):
             self.rays = None
             return
         valid = (z > self.min_range) & (z < self.max_range)
-        z = z[valid]
-        # Optical frame (x right, y down, z forward) -> camera body (forward, left, up).
-        fwd = z
-        left = -rx[valid] * z
-        up = -ry[valid] * z
-        # Camera tilted down by pitch, then moved to its spot on the rover.
-        X = fwd * self.cp + up * self.sp + self.cam_x
-        Y = left + self.cam_y
-        Z = -fwd * self.sp + up * self.cp + self.cam_z
+        # Optical frame (x right, y down, z forward) -> camera body (forward, left, up),
+        # on the whole (decimated) image grid: the crater fill needs the columns.
+        with np.errstate(invalid='ignore', over='ignore'):     # invalid pixels: masked below
+            fwd = z
+            left = -rx * z
+            up = -ry * z
+            # Camera tilted down by pitch, then moved to its spot on the rover.
+            GX = fwd * self.cp + up * self.sp + self.cam_x
+            GY = left + self.cam_y
+            GZ = -fwd * self.sp + up * self.cp + self.cam_z
+        X, Y, Z = GX[valid], GY[valid], GZ[valid]
         pts = np.stack((X, Y, Z), axis=1)
 
         stamp = msg.header.stamp
@@ -137,7 +185,11 @@ class DepthObstacles(Node):
             self.pub_all.publish(make_cloud(stamp, self.frame, pts))
         obs = (Z > self.obstacle_min_z) & (Z < self.obstacle_max_z)
         self.pub_obs.publish(make_cloud(stamp, self.frame, pts[obs]))
-        self.pub_drop.publish(make_cloud(stamp, self.frame, pts[Z < self.drop_z]))
+        drops = pts[Z < self.drop_z]
+        hidden = self.hidden_crater_part(GX, GY, GZ, valid)
+        if len(hidden):
+            drops = np.concatenate((drops, hidden))
+        self.pub_drop.publish(make_cloud(stamp, self.frame, drops))
 
         self.n_frames += 1
         self.proc_time += time.perf_counter() - t0

@@ -23,6 +23,8 @@ No SLAM and nothing from the walls: localisation = start pose + odometry.
 import os
 import tempfile
 
+import yaml
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
@@ -81,7 +83,11 @@ def setup(context):
             package='rover_autonomy', executable='travel_mission', name='travel_mission',
             output='screen',
             parameters=[cfg('arena.yaml'), sim_time,
-                        {'autostart': arg('autostart').lower() == 'true'}]))
+                        {'autostart': arg('autostart').lower() == 'true',
+                         # the planner's (global costmap) padding, so free_start checks
+                         # the start as the planner does
+                         'footprint_padding': float(yaml.safe_load(nav)['global_costmap']['global_costmap']
+                                                    ['ros__parameters']['footprint_padding'])}]))
     return actions
 
 

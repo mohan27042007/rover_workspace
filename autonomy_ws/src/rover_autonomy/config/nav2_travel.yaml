@@ -52,8 +52,13 @@ controller_server:
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
       desired_linear_vel: 0.25
-      lookahead_dist: 0.45
-      min_lookahead_dist: 0.3
+      # 0.30 m: pure pursuit aims at a point this far along the path and drives the arc
+      # to it, cutting inside the planner's 0.5 m-radius curves by the arc's sagitta
+      # (0.45 m: 5 cm; 0.30 m: 2 cm). Its collision check tests that arc with the padded
+      # body, so with a 0.45 m look-ahead it refused paths the planner had found clear
+      # and the rover sat for minutes beside rocks (sim 2027-01-01).
+      lookahead_dist: 0.30
+      min_lookahead_dist: 0.25
       max_lookahead_dist: 0.6
       lookahead_time: 1.5
       rotate_to_heading_angular_vel: 0.8
@@ -96,9 +101,11 @@ local_costmap:
       # the real body, tyres included; the lattice planner and the controller both
       # check this rectangle at the rover's heading, so they always agree
       footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
-      # 3 cm. Tried 6 cm (2027-01-01) against corner grazes in turns: one field better,
-      # one worse - the rover got wedged where the padded outline overlapped a rock mark
-      # and every plan then failed. 12 cm closed the ~1 m gaps.
+      # 3 cm here (the controller's and the recovery moves' collision checks), 6 cm in
+      # the global costmap (the planner): so a planned path keeps >= 3 cm more than the
+      # controller checks for, and tracking a few cm off it is not a "collision ahead".
+      # With one padding for both the controller refused paths the planner had found
+      # clear, and the rover sat for minutes beside rocks (sim 2027-01-01).
       footprint_padding: 0.03
       # static_layer: the arena edge, so the controller and the spin recovery see the
       # walls too (they only use this local costmap)
@@ -125,8 +132,18 @@ local_costmap:
       # Rocks from the depth camera (10-70 cm above the sand). Cleared only by the
       # camera's own rays, so the lidar (37 cm up, sees over rocks) can't erase them.
       camera_layer:
-        plugin: "nav2_costmap_2d::ObstacleLayer"
+        # 3D (voxels, 5 cm up to 0.8 m): the camera's rays to the sand behind a low rock
+        # pass OVER the rock. A flat ObstacleLayer clears every cell under such a ray and
+        # erased rocks as they left the view (sim 2027-01-01: a rock mapped with 19 cells
+        # had 0 a second later, and the rover then turned its corner into it).
+        plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        mark_threshold: 0
+        unknown_threshold: 16
+        publish_voxel_map: false
         observation_sources: camera_obstacles camera_clear
         camera_obstacles:
           topic: /camera/obstacles_arena
@@ -200,10 +217,11 @@ global_costmap:
       # the real body, tyres included; the lattice planner and the controller both
       # check this rectangle at the rover's heading, so they always agree
       footprint: "[[0.37, 0.39], [0.37, -0.39], [-0.37, -0.39], [-0.37, 0.39]]"
-      # 3 cm. Tried 6 cm (2027-01-01) against corner grazes in turns: one field better,
-      # one worse - the rover got wedged where the padded outline overlapped a rock mark
-      # and every plan then failed. 12 cm closed the ~1 m gaps.
-      footprint_padding: 0.03
+      # 6 cm (the planner): position error + where a rock is mapped add up to ~6 cm next
+      # to a rock (sim 2027-01-01). A padded outline overlapping a mark no longer wedges
+      # the rover: travel_mission frees the start (travel.launch.py hands it this value).
+      # 12 cm closed the ~1 m gaps. The local costmap has 3 cm (see there).
+      footprint_padding: 0.06
       resolution: 0.05
       track_unknown_space: false
       plugins: ["static_layer", "lidar_layer", "camera_layer", "crater_layer", "hazard_layer", "inflation_layer"]
@@ -227,8 +245,18 @@ global_costmap:
           obstacle_min_range: 0.0
           inf_is_valid: false
       camera_layer:
-        plugin: "nav2_costmap_2d::ObstacleLayer"
+        # 3D (voxels, 5 cm up to 0.8 m): the camera's rays to the sand behind a low rock
+        # pass OVER the rock. A flat ObstacleLayer clears every cell under such a ray and
+        # erased rocks as they left the view (sim 2027-01-01: a rock mapped with 19 cells
+        # had 0 a second later, and the rover then turned its corner into it).
+        plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        mark_threshold: 0
+        unknown_threshold: 16
+        publish_voxel_map: false
         observation_sources: camera_obstacles camera_clear
         camera_obstacles:
           topic: /camera/obstacles_arena

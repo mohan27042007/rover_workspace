@@ -98,37 +98,23 @@ class ArenaFilter(Node):
         msg.row_step = msg.point_step * msg.width
         pub.publish(msg)
 
-    FILL_STEPS = (0.1, 0.2, 0.3)          # metres back toward the rover
-
     GROW_M = 0.08
 
     def fill_craters(self, pts, off):
-        """The camera sees only a crater's FAR inner wall: its near half hides behind
-        the rim. A crater is at most ~50 cm wide, so copy each crater point up to 30 cm
-        back toward the rover (base_link origin) to cover the hidden half too."""
-        x = pts[:, off['x']:off['x'] + 4].copy().view('<f4').ravel()
-        y = pts[:, off['y']:off['y'] + 4].copy().view('<f4').ravel()
-        d = np.hypot(x, y)
-        ok = d > 0.5
-        out = [pts]
-        for step in self.FILL_STEPS:
-            k = ok & (d > step + 0.3)
-            if not k.any():
-                continue
-            scale = ((d[k] - step) / d[k]).astype('<f4')
-            moved = pts[k].copy()
-            moved[:, off['x']:off['x'] + 4] = (x[k] * scale).view(np.uint8).reshape(-1, 4)
-            moved[:, off['y']:off['y'] + 4] = (y[k] * scale).view(np.uint8).reshape(-1, 4)
-            out.append(moved)
-        # The camera flags only ground more than drop_z (10 cm) below the floor: of a
-        # bowl-shaped crater just the deep middle. Grow every crater point GROW_M in six
-        # directions so the shallow outer ring of the crater is marked too.
-        pts = np.concatenate(out)
-        x = pts[:, off['x']:off['x'] + 4].copy().view('<f4').ravel()
-        y = pts[:, off['y']:off['y'] + 4].copy().view('<f4').ravel()
+        """The camera flags only ground more than drop_z (10 cm) below the floor: of a
+        bowl-shaped crater just the deep middle. Grow every crater point GROW_M in six
+        directions so the shallow outer ring of the crater is marked too. (The part
+        hidden behind a crater's near rim is filled by depth_obstacles, which knows which
+        ground the camera could not see; its fill points have z = -0.6 and are not grown:
+        they reach the rim already. The copy of every point 30 cm back toward the rover
+        that was here mapped 46 cm craters ~70 cm wide; sim 2027-01-01.)"""
+        z = pts[:, off['z']:off['z'] + 4].copy().view('<f4').ravel()
+        seen = pts[z > -0.5]
+        x = seen[:, off['x']:off['x'] + 4].copy().view('<f4').ravel()
+        y = seen[:, off['y']:off['y'] + 4].copy().view('<f4').ravel()
         grown = [pts]
         for a in np.arange(6) * (np.pi / 3):
-            moved = pts.copy()
+            moved = seen.copy()
             moved[:, off['x']:off['x'] + 4] = (x + self.GROW_M * np.cos(a)).astype('<f4').view(np.uint8).reshape(-1, 4)
             moved[:, off['y']:off['y'] + 4] = (y + self.GROW_M * np.sin(a)).astype('<f4').view(np.uint8).reshape(-1, 4)
             grown.append(moved)

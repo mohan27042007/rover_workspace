@@ -15,7 +15,7 @@ Ethernet cable.
 | `/camera/camera/accel/sample` | accelerometer, 100 Hz | ~0.3 Mbit/s |
 | `/camera/points_lite` | all valid points, every 4th pixel, in `base_link` | ≤ 12 Mbit/s |
 | `/camera/obstacles` | points 10–70 cm above the ground | small |
-| `/camera/drops` | points >10 cm below the ground (craters, edges) | small |
+| `/camera/drops` | points >10 cm below the ground (craters, edges), plus fill points (z = -0.6) for the part of a crater hidden behind its near rim | small |
 | `/camera/ground_flow` | the rover's speed over the sand (forward + sideways, m/s) from the colour image (`ground_flow`, numpy only, a few % of one core; `ground_flow:=false` to switch off) | tiny |
 | `/camera/camera/color/image_raw` | colour, on by default (`enable_color:=false` to switch off); stays on the camera Pi | ~37 Mbit/s if pulled over the cable |
 | `/camera/camera/color/image_raw/compressed` | the front view: JPEG q50, 424×240, 15 Hz, made by the driver **only while someone watches** | ~1 Mbit/s |

@@ -175,6 +175,28 @@ Light touches barely tilt the chassis (2-8 deg), so the tilt alarm only catches 
 climbs. Tune on the real rover from `ros2 topic echo /tip_guard/tilt` (normal driving
 on sand vs the 10 deg alarm) and `/camera/ground_flow` (must follow the true speed).
 
+Staying off rocks beside the rover (each touch is -30; all found in the sim, 2027-01-01):
+- The camera layer is 3D (`VoxelLayer`). A flat layer cleared every cell under the
+  camera's rays to the sand behind a low rock, so rocks vanished from the map as they
+  left the view and the rover later turned a corner into them.
+- Padding: 6 cm for the planner (global costmap), 3 cm for the controller and the
+  recovery checks (local costmap). The planned path then keeps a few cm more than the
+  controller checks for. With one padding for both, the controller refused paths the
+  planner had found clear, and the rover sat for minutes beside rocks.
+- RPP look-ahead 0.30 m: a longer one cuts inside the planner's 0.5 m-radius curves.
+- Craters are mapped at their true size: `depth_obstacles` fills only the part hidden
+  behind a crater's near rim (per image column, at most 0.5 m), and `arena_filter`
+  grows the seen drops 8 cm for the shallow outer ring. The earlier fill (every drop
+  copied 30 cm back toward the rover) mapped 46 cm craters ~70 cm wide and closed gaps.
+- Nav2 recovery is a wait only, never a turn on the spot: a stuck rover is usually
+  stuck beside a rock, and the turn swings its corners into it.
+- `travel_mission` frees a wedged rover before the next goal: when the planner reports
+  its start blocked ("Start occupied", e.g. the heading it snaps to puts a corner on a
+  mark), or the controller refused every move while the rover stood still (a planned
+  curve would swing a rear corner into a rock right beside it). It makes the smallest
+  checked move that gives a clear start: a turn on the spot and/or up to 0.3 m forward,
+  or back up only over its own track (nothing watches behind the rover).
+
 On the rover, after the RC lock-in in the starting zone (centre at least 0.75 m from
 its walls), with the pose in the arena frame (origin = bottom-left corner of the PDF
 drawing, x along the 9 m side, heading in radians, 0 = facing the excavation side):

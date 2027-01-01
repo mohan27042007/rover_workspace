@@ -4,7 +4,11 @@
     - NO costmap clearing: the depth camera only looks forward, so clearing would
       forget rocks and craters beside or behind the rover
     - NO backing up: nothing watches behind the rover
-  Recovery = turn a little on the spot (the camera sweeps and sees more), or wait.
+    - NO turning on the spot either: a stuck rover is usually stuck beside a rock, and
+      the turn swings its corners into it (sim 2027-01-01: every rock touch of two
+      fields came from these turns, and each turn added drift)
+  Recovery = wait. Getting unstuck (another spot, freeing a blocked start with checked
+  moves) is travel_mission's job.
 -->
 <root BTCPP_format="4" main_tree_to_execute="TravelTree">
   <BehaviorTree ID="TravelTree">
@@ -23,12 +27,7 @@
       </PipelineSequence>
       <ReactiveFallback name="RecoveryFallback">
         <GoalUpdated/>
-        <RoundRobin name="RecoveryActions">
-          <Wait wait_duration="2.0"/>
-          <Spin spin_dist="0.7" error_code_id="{spin_error_code}"/>
-          <Wait wait_duration="2.0"/>
-          <Spin spin_dist="-1.4" error_code_id="{spin_error_code}"/>
-        </RoundRobin>
+        <Wait wait_duration="2.0"/>
       </ReactiveFallback>
     </RecoveryNode>
   </BehaviorTree>

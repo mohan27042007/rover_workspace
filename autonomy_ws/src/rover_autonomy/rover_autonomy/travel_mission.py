@@ -25,6 +25,7 @@ import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import OccupancyGrid
+from nav2_msgs.action import ComputePathToPose, FollowPath
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
@@ -35,6 +36,17 @@ from tf2_ros import Buffer, TransformListener
 
 def yaw_of(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+
+# The headings of the Smac lattice (nav2_travel.yaml lattice_filepath, 16 headings: the
+# grid directions 0, 26.6, 45, 63.4 deg, ...). The planner snaps the rover's start heading
+# to the nearest of these and its start position to the map cell.
+LATTICE_HEADINGS = sorted({round((math.atan2(a, b) + k * math.pi / 2) % (2 * math.pi), 9)
+                           for a, b in ((0, 1), (1, 2), (1, 1), (2, 1)) for k in range(4)})
+
+
+def angle_diff(a, b):
+    return (a - b + math.pi) % (2 * math.pi) - math.pi
 
 
 def in_zone(x, y, zone, inset=0.0):
@@ -65,6 +77,7 @@ class TravelMission(BasicNavigator):
         # the rover's body around base_link (tyres included)
         self.half_len = float(p('half_length', 0.37))
         self.half_wid = float(p('half_width', 0.39))
+        self.padding = float(p('footprint_padding', 0.03))   # as the costmaps (nav2_travel.yaml)
         self.dig_seconds = float(p('dig_seconds', 5.0))
         self.goal_timeout = float(p('goal_timeout', 200.0))
         self.run_timeout = float(p('run_timeout', 540.0))
@@ -91,6 +104,9 @@ class TravelMission(BasicNavigator):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.t_start = None
+        self.track = []                      # (x, y, yaw) every few cm driven (free_start)
+        self.start_reported_blocked = None     # None, 'planner' or 'controller'
+        self.create_timer(0.1, self._record_track)
 
     # ---------- small helpers ----------
     def report(self, text):
@@ -203,6 +219,149 @@ class TravelMission(BasicNavigator):
             return None
         return float(np.clip(grid[j, i], 0, 100).mean()) / 100.0
 
+    # ---------- getting the planner a free start ----------
+    def lethal_points(self):
+        """Centres of the lethal cells of the global costmap (what the rover has found)."""
+        m = self.costmap
+        if m is None:
+            return None
+        info = m.info
+        grid = np.asarray(m.data, dtype=np.int16).reshape(info.height, info.width)
+        j, i = np.nonzero(grid >= 100)
+        r = info.resolution
+        return np.c_[info.origin.position.x + (i + 0.5) * r, info.origin.position.y + (j + 0.5) * r]
+
+    def body_clear(self, x, y, yaw, pts, pad):
+        """No lethal cell within the body (+ pad) at (x, y, yaw)."""
+        if pts is None or not len(pts):
+            return True
+        c, s = math.cos(yaw), math.sin(yaw)
+        dx, dy = pts[:, 0] - x, pts[:, 1] - y
+        u, v = c * dx + s * dy, -s * dx + c * dy
+        return not ((np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad)).any()
+
+    def planner_start_clear(self, x, y, yaw, pts, extra=0.0):
+        """The start as the lattice planner checks it: no mark within the inscribed circle
+        of the centre's map cell (the inflation layer's 99 = "inscribed": in collision at
+        any heading), and the padded body clear at the heading snapped to the nearest
+        lattice heading, at the rover's true spot and at the centres of the map cells the
+        planner may round it to. extra > 0: that much more room, and no "inscribed" cell
+        next to the centre's either (after the planner itself reported the start blocked:
+        it plans on the live costmap, this sees the 1 Hz copy)."""
+        m = self.costmap
+        if m is None:
+            return True
+        info = m.info
+        r, ox, oy = info.resolution, info.origin.position.x, info.origin.position.y
+        grid = np.asarray(m.data, dtype=np.int16).reshape(info.height, info.width)
+        h = min(LATTICE_HEADINGS, key=lambda a: abs(angle_diff(a, yaw)))
+        mx, my = (x - ox) / r, (y - oy) / r
+        ring = (-1, 0, 1) if extra > 0 else (0,)
+        for i in {int(math.floor(mx)), int(math.floor(mx + 0.5))}:
+            for j in {int(math.floor(my)), int(math.floor(my + 0.5))}:
+                for a in ring:
+                    for b in ring:
+                        if not (0 <= i + a < info.width and 0 <= j + b < info.height) \
+                                or grid[j + b, i + a] >= 99:
+                            return False
+                if not self.body_clear(ox + (i + 0.5) * r, oy + (j + 0.5) * r, h, pts, self.padding + extra):
+                    return False
+        return self.body_clear(x, y, h, pts, self.padding + extra)
+
+    def _record_track(self):
+        p = self.pose()
+        if p is None:
+            return
+        if not self.track or math.hypot(p[0] - self.track[-1][0], p[1] - self.track[-1][1]) > 0.03 \
+                or abs(angle_diff(p[2], self.track[-1][2])) > 0.15:
+            self.track.append(p)
+            del self.track[:-2000]
+
+    def on_own_track(self, x, y, yaw):
+        """The rover's centre was within 5 cm of (x, y) at a heading within 20 deg of yaw:
+        its body covered this spot (the ground there is known to be drivable)."""
+        return any(math.hypot(x - tx, y - ty) < 0.05 and abs(angle_diff(yaw, tyaw)) < 0.35
+                   for tx, ty, tyaw in self.track)
+
+    def stood_still(self, start):
+        """True if the rover is within 10 cm of where it was (a failed goal left it there)."""
+        here = self.pose()
+        return start is not None and here is not None and math.hypot(here[0] - start[0], here[1] - start[1]) < 0.10
+
+    def free_start(self, label):
+        """The rover can end up standing where the lattice planner sees its start blocked
+        (a mark inside the padded body at the heading it snaps to, or within the inscribed
+        circle of its centre): then every plan fails ("Start occupied") and it would stay
+        there for good (sim 2027-01-01). Make the smallest move that gives a clear start:
+        turn on the spot to a lattice heading and/or drive up to 0.3 m forward, or back up
+        over its own track (nothing watches behind the rover: never blind). Every move is
+        checked with the padded body against the marks not already inside it where the
+        rover stands (it is there, so those are not solid, or it is touching them
+        already). Also run when the controller refused every move from where the rover
+        stands (see drive). True if it moved."""
+        rclpy.spin_once(self, timeout_sec=0.05)
+        reported = self.start_reported_blocked
+        self.start_reported_blocked = None
+        extra = 0.05 if reported else 0.0
+        # a controller refusal is about moving from here: a turn on the spot alone (to a
+        # lattice heading a few degrees away) changes nothing for it (sim: seed 1 turned
+        # 2 deg ten times); it needs the rover moved
+        must_move = reported == 'controller'
+        why = 'the controller refused every move from here' if must_move else 'the planner sees the start blocked'
+        here, pts = self.pose(), self.lethal_points()
+        if here is None or pts is None:
+            return False
+        # the planner's own verdict wins: it sees the live costmap, this the 1 Hz copy
+        if not reported and self.planner_start_clear(*here, pts):
+            return False
+        x, y, yaw = here
+        c, s = math.cos(yaw), math.sin(yaw)
+        u = c * (pts[:, 0] - x) + s * (pts[:, 1] - y)
+        v = -s * (pts[:, 0] - x) + c * (pts[:, 1] - y)
+        pad = self.padding
+        free_pts = pts[~((np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad))]
+        best = None
+        for k_h, h in enumerate([yaw] + LATTICE_HEADINGS):
+            d = angle_diff(h, yaw)
+            if k_h and abs(d) < 0.03:
+                continue
+            sweep = np.linspace(yaw, yaw + d, max(2, int(abs(d) / 0.05) + 1))[1:]
+            if abs(d) >= 0.03 and not all(self.body_clear(x, y, a, free_pts, pad) for a in sweep):
+                continue
+            ch, sh = math.cos(h), math.sin(h)
+            turned = abs(d) >= 0.03
+            for moves in (((0.0,) if turned and not must_move else ()) + (0.15, 0.3),
+                          () if turned else (-0.15, -0.3)):
+                for dist in moves:
+                    steps = np.linspace(0.05, abs(dist), 4) * math.copysign(1, dist) if dist else []
+                    if dist < 0 and not all(self.on_own_track(x + k * ch, y + k * sh, yaw) for k in steps):
+                        break                # off its own track: no blind reversing
+                    if not all(self.body_clear(x + k * ch, y + k * sh, h, free_pts, pad) for k in steps):
+                        break                # a longer move this way is blocked as well
+                    if not self.planner_start_clear(x + dist * ch, y + dist * sh, h, pts, extra):
+                        continue
+                    cost = abs(d) + 3.0 * abs(dist) + (0.5 if dist < 0 else 0.0)
+                    if best is None or cost < best[0]:
+                        best = (cost, d, dist)
+                    break                    # the shortest move this way is enough
+        if best is None:
+            self.warn(f'[mission] {label}: {why} and no turn or short move frees it')
+            return False
+        _, d, dist = best
+        self.warn(f'[mission] {label}: {why}, freeing it: turn '
+                  f'{math.degrees(d):+.0f} deg, then {"back up" if dist < 0 else "forward"} {abs(dist):.2f} m')
+        if abs(d) >= 0.03 and self.spin(spin_dist=d, time_allowance=15):
+            while rclpy.ok() and not self.isTaskComplete():
+                pass
+        if dist:
+            ok = (self.backup(backup_dist=-dist, backup_speed=0.08, time_allowance=10) if dist < 0
+                  else self.driveOnHeading(dist=dist, speed=0.08, time_allowance=10))
+            if ok:
+                while rclpy.ok() and not self.isTaskComplete():
+                    pass
+        self.sleep(0.5)
+        return True
+
     def pick_spot(self, spots, failures):
         """The clear spot with the lowest cost + drive length + earlier failures."""
         here = self.pose()
@@ -227,8 +386,10 @@ class TravelMission(BasicNavigator):
             limit = min(limit, cap)
         if limit <= 0:
             return 'failed'
+        self.free_start(label)
         self.info(f'[mission] {label}: goal x={x:.2f} y={y:.2f} heading {math.degrees(yaw):.0f} deg')
         self.hazard_event = None             # one from while standing still is stale
+        start = self.pose()
         if not self.goToPose(self.goal(x, y, yaw)):
             self.warn('[mission] Nav2 refused the goal')
             return 'failed'
@@ -241,6 +402,7 @@ class TravelMission(BasicNavigator):
             if now - t0 > limit:
                 self.warn(f'[mission] {label}: no arrival in {limit:.0f} s, cancelling')
                 self.cancelTask()
+                self.start_reported_blocked = 'controller' if self.stood_still(start) else None
                 return 'failed'
             if now - last_check > 1.0:
                 last_check = now
@@ -254,7 +416,23 @@ class TravelMission(BasicNavigator):
             return 'hazard'
         result = self.getResult()
         if result != TaskResult.SUCCEEDED:
-            self.warn(f'[mission] {label}: Nav2 result {result}')
+            try:
+                res = self.result_future.result().result
+                code, msg = res.error_code, res.error_msg
+            except Exception:
+                code, msg = 0, ''
+            self.warn(f'[mission] {label}: Nav2 result {result} (error {code} {msg})')
+            # free the start before the next goal when the planner saw it blocked, or the
+            # controller refused every move from here (its collision check tests the arc
+            # it would drive: a planned curve can swing a corner into a rock right beside
+            # the rover; sim 2027-01-01, seed 10 sat 6 min like that)
+            if code == ComputePathToPose.Result.START_OCCUPIED:
+                self.start_reported_blocked = 'planner'
+            elif (code in (FollowPath.Result.PATIENCE_EXCEEDED, FollowPath.Result.NO_VALID_CONTROL)
+                  and self.stood_still(start)):
+                self.start_reported_blocked = 'controller'
+            else:
+                self.start_reported_blocked = None
         return 'ok' if result == TaskResult.SUCCEEDED else 'failed'
 
     def go_to_one_of(self, spots, label, arrived, budget=None):
