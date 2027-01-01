@@ -15,15 +15,24 @@ Safety: wheels move only while a key is held. Let go, click outside the window,
 close it, or lose Wi-Fi and the ESP32 stops the wheels within 0.5 s by itself.
 The arm and bucket stop and hold where they are. The red E-stop always wins.
 """
-import base64, io, json, os, queue, subprocess, threading, time
+import base64, io, json, os, queue, subprocess, sys, threading, time
 import tkinter as tk
 from tkinter import ttk, messagebox
 try:
     from PIL import Image, ImageTk           # Ubuntu: python3-pil, python3-pil.imagetk
 except ImportError:
     Image = ImageTk = None
+    # Started with another Python (e.g. a self-built 3.14 in /usr/local) that lacks
+    # Ubuntu's PIL: restart with Ubuntu's own, which has it (cameras need it).
+    if os.path.realpath(sys.executable) != os.path.realpath('/usr/bin/python3') \
+            and os.path.exists('/usr/bin/python3') and not os.environ.get('ROVER_TELEOP_REEXEC'):
+        os.environ['ROVER_TELEOP_REEXEC'] = '1'
+        os.execv('/usr/bin/python3', ['/usr/bin/python3', os.path.abspath(__file__)] + sys.argv[1:])
 
 CONFIG = os.path.expanduser('~/.config/rover-teleop/settings.json')
+# Same as ARM_LOWEST in firmware/rover_esp32_final: the arm never goes below this
+# (the bucket would dig into the sand with the rover on the ground).
+ARM_LOWEST = 15
 DEFAULTS = {'host': 'trishul-main-pc.local', 'user': 'trishul', 'speed': 35, 'turn': 50}
 
 # Runs on the brain (sent over SSH each time, so nothing is installed there).
@@ -296,10 +305,10 @@ class App:
         self.btn_arm.pack(side='left', padx=8)
         self.l_armstate = tk.Label(row, text='arm: off', fg=DIM, bg=PANEL, font=self.f_small); self.l_armstate.pack(side='left')
 
-        self.arm_bar, self.l_arm = self.gauge(arm, 'Arm   0 = fully back, 90 = up', 90)
+        self.arm_bar, self.l_arm = self.gauge(arm, f'Arm   {ARM_LOWEST} = lowest safe, 90 = up', 90)
         g2 = tk.Frame(arm, bg=PANEL); g2.pack(pady=4)
         self.cap(g2, 'F', 'F\narm up', 0, 0); self.cap(g2, 'R', 'R\narm down', 0, 1)
-        self.v_armgo = tk.IntVar(value=0); self.goto(arm, self.v_armgo, 0, 90, lambda: self.send(f'A {self.v_armgo.get()}'))
+        self.v_armgo = tk.IntVar(value=ARM_LOWEST); self.goto(arm, self.v_armgo, ARM_LOWEST, 90, lambda: self.send(f'A {self.v_armgo.get()}'))
 
         self.bucket_bar, self.l_bucket = self.gauge(arm, 'Bucket   20 = scoop end, 160 = dump end', 160)
         g3 = tk.Frame(arm, bg=PANEL); g3.pack(pady=4)
@@ -508,11 +517,12 @@ class App:
         if self.state != 'on':
             return
         if self.arm['on']:                          # button reads ARM OFF
-            self.send('K'); self.note('ARM OFF sent: gliding fully back, then limp')
+            self.send('K'); self.note(f'ARM OFF sent: gliding to {ARM_LOWEST} deg, then limp')
             self.root.focus_set(); return
         if messagebox.askokcancel('Switch the arm on?',
-                'The shoulders take hold at 0 (fully back).\n\n'
-                'Is the arm resting fully back, and is everyone clear of it?'):
+                f'The arm moves straight up to {ARM_LOWEST} deg (its lowest safe angle)\n'
+                'and holds there.\n\n'
+                'Is everyone clear of the arm?'):
             self.send('O'); self.note('ARM ON sent')
         self.root.focus_set()
 
@@ -544,7 +554,7 @@ class App:
         a = self.arm
         armdir = ('F' in h) - ('R' in h)
         if armdir and a['on']:
-            self.send(f"A {max(0.0, min(90.0, a['arm'] + armdir * 8)):.1f}")
+            self.send(f"A {max(float(ARM_LOWEST), min(90.0, a['arm'] + armdir * 8)):.1f}")
         bdir = ('B' in h) - ('G' in h)               # scoop = lower angle
         if bdir:
             self.send(f"B {max(20.0, min(160.0, a['bucket'] + bdir * 10)):.1f}")
@@ -614,7 +624,7 @@ class App:
                 return
             if not self.have_j:                      # start the Go sliders where things are
                 self.have_j = True
-                self.v_bucketgo.set(int(a['bucket'])); self.v_armgo.set(int(a['arm']))
+                self.v_bucketgo.set(int(a['bucket'])); self.v_armgo.set(max(ARM_LOWEST, int(a['arm'])))
             self.arm = a
             self.arm_bar['value'] = a['arm']; self.l_arm.config(text=f"{a['arm']:5.1f}°")
             self.bucket_bar['value'] = a['bucket']; self.l_bucket.config(text=f"{a['bucket']:5.1f}°")
