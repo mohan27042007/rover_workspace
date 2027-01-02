@@ -142,7 +142,8 @@ def setup(context):
                 get_package_share_directory('rover_autonomy'), 'launch', 'travel.launch.py')),
             launch_arguments={'use_sim_time': 'true', 'bringup': 'false',
                               'start_pose': given,
-                              'mission': arg('mission'), 'autostart': 'true'}.items()))
+                              'mission': arg('mission'), 'autostart': 'true',
+                              'operator_dig': arg('operator_dig')}.items()))
         actions.append(Node(package='rover_sim', executable='mission_judge', output='screen',
                             parameters=[{'layout_file': os.path.join(out, 'layout.yaml'), **sim_time}]))
     else:
@@ -174,6 +175,9 @@ def generate_launch_description():
                               description='true = run the travel autonomy (rover_autonomy travel.launch.py) + judge'),
         DeclareLaunchArgument('mission', default_value='true',
                               description="with autonomy:=true: false = no mission, click goals in RViz"),
+        DeclareLaunchArgument('operator_dig', default_value='false',
+                              description='true = the mission waits at the excavation zone for '
+                                          '/travel_mission/continue (as on the real rover)'),
         DeclareLaunchArgument('known_start', default_value='true',
                               description='publish map->odom at the true start pose'),
         DeclareLaunchArgument('drop_z', default_value='',

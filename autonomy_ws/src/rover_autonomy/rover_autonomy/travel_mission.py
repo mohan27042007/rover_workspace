@@ -7,7 +7,9 @@ then (autostart:=true, or after "ros2 service call /travel_mission/start std_srv
   - turns once slowly on the spot (look_around) so the camera has seen all round
   - drives into the excavation zone, stopping facing back toward the start
     (the rear bucket points into the zone)
-  - "digs" (waits dig_seconds: stand-in until excavation is automated)
+  - "digs": operator_dig:=false waits dig_seconds (stand-in); operator_dig:=true waits
+    until the operator has dug by hand (Rover Control app, through esp32_bridge) and
+    pressed CONTINUE ("ros2 service call /travel_mission/continue std_srvs/srv/Trigger")
   - drives to a dump pose beside the berm target in the construction zone
 Rocks and craters are found by the sensors on the way (nothing is pre-programmed). Each
 stopping spot is chosen from a list of candidates against the rover's own global costmap
@@ -83,6 +85,7 @@ class TravelMission(BasicNavigator):
         self.rear_wid = float(p('rear_half_width', 0.22))   # bucket + its servos, ~0.40 m wide (photo)
         self.padding = float(p('footprint_padding', 0.03))   # as the costmaps (nav2_travel.yaml)
         self.dig_seconds = float(p('dig_seconds', 5.0))
+        self.operator_dig = bool(p('operator_dig', False))
         self.goal_timeout = float(p('goal_timeout', 200.0))
         self.run_timeout = float(p('run_timeout', 540.0))
         self.autostart = bool(p('autostart', True))
@@ -95,6 +98,8 @@ class TravelMission(BasicNavigator):
         self.create_subscription(Bool, '/imu/gyro_ready', self._on_gyro_ready, latched)
         self.start_asked = False
         self.create_service(Trigger, '/travel_mission/start', self._on_start)
+        self.continue_asked = False
+        self.create_service(Trigger, '/travel_mission/continue', self._on_continue)
         self.costmap = None
         self.create_subscription(OccupancyGrid, '/global_costmap/costmap', self._on_costmap,
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -108,6 +113,7 @@ class TravelMission(BasicNavigator):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.t_start = None
+        self.dig_wait = 0.0                  # time spent digging by hand: not counted in run_timeout
         self.track = []                      # (x, y, yaw) every few cm driven (free_start)
         self.start_reported_blocked = None     # None, 'planner' or 'controller'
         self.create_timer(0.1, self._record_track)
@@ -163,6 +169,11 @@ class TravelMission(BasicNavigator):
         response.success, response.message = True, 'travel mission starting'
         return response
 
+    def _on_continue(self, request, response):
+        self.continue_asked = True
+        response.success, response.message = True, 'continuing'
+        return response
+
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
 
@@ -187,7 +198,7 @@ class TravelMission(BasicNavigator):
         return g
 
     def run_time_left(self):
-        return self.run_timeout - (self.now() - self.t_start)
+        return self.run_timeout - (self.now() - self.t_start - self.dig_wait)
 
     # ---------- choosing a spot from the costmap ----------
     def spot_cost(self, x, y, yaw):
@@ -538,9 +549,19 @@ class TravelMission(BasicNavigator):
         t_exc = self.now() - self.t_start
         self.info(f'[mission] in the excavation zone after {t_exc:.0f} s at ({px:.2f}, {py:.2f})')
 
-        # 2. dig (stand-in)
-        self.report('DIGGING')
-        self.sleep(self.dig_seconds)
+        # 2. dig: by the operator (hand driving allowed by esp32_bridge while DIGGING), or stand-in
+        if self.operator_dig:
+            self.continue_asked = False
+            self.report('DIGGING (operator: dig by hand in Rover Control, then press CONTINUE)')
+            t_dig = self.now()
+            while rclpy.ok() and not self.continue_asked:
+                rclpy.spin_once(self, timeout_sec=0.1)
+            self.dig_wait = self.now() - t_dig
+            px, py, _ = self.pose()
+            self.info(f'[mission] operator done digging, rover now at ({px:.2f}, {py:.2f})')
+        else:
+            self.report('DIGGING')
+            self.sleep(self.dig_seconds)
 
         # 3. excavation -> construction zone, rear to the berm
         self.report('TO_CONSTRUCTION')
@@ -559,6 +580,11 @@ class TravelMission(BasicNavigator):
 def main():
     rclpy.init()
     node = TravelMission()
+    # rclpy.spin_once / spin_until_future_complete (here and in BasicNavigator) add the
+    # node to the global executor and take it off again after every callback, unless it
+    # is already on: that rebuilt the wait set ~50 times a second (26 % of a Pi 4 core
+    # while only waiting for START, 2027-01-02). On once, for good.
+    rclpy.get_global_executor().add_node(node)
     try:
         node.run()
         while rclpy.ok():                      # keep the latched status alive

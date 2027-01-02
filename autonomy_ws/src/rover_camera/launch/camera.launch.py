@@ -104,7 +104,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gyro_bias', default_value=has_gyro_bias,
                               description='gyro_bias here (D435i gyro minus its bias -> /imu/gyro, '
-                                          'accel -> /imu/accel at 50 Hz), next to the camera'),
+                                          'accel -> /imu/accel at 25 Hz), next to the camera'),
         DeclareLaunchArgument('link_ip', default_value='10.10.0.2',
                               description="This Pi's address on the Ethernet cable; '' = no pinning"),
         DeclareLaunchArgument('enable_color', default_value='true',
@@ -154,6 +154,7 @@ def generate_launch_description():
         Node(
             package='rover_autonomy', executable='gyro_bias', name='gyro_bias',
             output='screen', condition=IfCondition(LaunchConfiguration('gyro_bias')),
+            parameters=[{'camera_watchdog': 5.0}],   # no raw gyro for 5 s: restart the D435i node
             respawn=True, respawn_delay=3.0,
         ),
     ])

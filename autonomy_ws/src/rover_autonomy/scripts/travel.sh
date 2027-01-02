@@ -23,7 +23,8 @@ set -u
 TOPICS=(/odom /odom/checked /odometry/filtered /imu/gyro /camera/ground_flow
         /tip_guard/tilt /tip_guard/event /tip_guard/hazards /travel_mission/status
         /cmd_vel /cmd_vel_nav /scan /scan_arena /camera/obstacles_arena
-        /camera/drops_arena /plan /tf /tf_static /rosout /initialpose /arena/locked)
+        /camera/drops_arena /plan /tf /tf_static /rosout /initialpose /arena/locked
+        /esp32/tx /esp32/paused)
 
 running() { [ -f $PIDS ] && kill -0 "$(head -1 $PIDS)" 2>/dev/null; }
 
@@ -39,6 +40,9 @@ start)
         fuser -v /dev/esp32 2>&1 | tail -n +2; exit 1
     fi
     DIR=$RUNS/$(date +%F_%H%M%S); mkdir -p $DIR
+    # real rover: dig by hand at the excavation zone, then CONTINUE in Rover Control
+    # (give operator_dig:=false to use the 5 s stand-in instead)
+    case " $* " in *" operator_dig:="*) ;; *) set -- "$@" operator_dig:=true ;; esac
     setsid nohup ros2 launch rover_autonomy travel.launch.py "$@" > $DIR/launch.log 2>&1 < /dev/null &
     L=$!
     sleep 3

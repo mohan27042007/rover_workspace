@@ -11,6 +11,13 @@ ESP32 on the brain's USB (no ROS needed, nothing installed on the brain).
 Cameras: the front (D435i colour) and rear (bucket) views come from the camera
 Pi through the brain, on their own SSH link so they never delay the driving.
 
+With the autonomy running (travel.sh), the wheel bridge has the ESP32's USB port:
+the app then shares it through the bridge (ROS). The mission bar shows what the
+autonomy is doing; at the excavation zone it says DIG NOW (arm, bucket and wheels
+are yours), then CONTINUE hands back; at the construction zone it says DUMP NOW.
+While the autonomy drives, your driving keys are ignored: STOP pauses it (wheels
+held, you can drive), RESUME hands back. The status panel shows every sensor.
+
 Safety: wheels move only while a key is held. Let go, click outside the window,
 close it, or lose Wi-Fi and the ESP32 stops the wheels within 0.5 s by itself.
 The arm and bucket stop and hold where they are. The red E-stop always wins.
@@ -47,9 +54,48 @@ def users(d):
     pids = subprocess.run(["fuser", d], capture_output=True, text=True).stdout.split()
     out = []
     for p in pids:
-        try: out.append(open("/proc/%s/cmdline" % p, "rb").read().replace(b"\0", b" ").decode()[:70])
+        try: out.append(open("/proc/%s/cmdline" % p, "rb").read().replace(b"\0", b" ").decode())
         except OSError: pass
     return out
+esp = os.path.realpath("/dev/esp32") if os.path.exists("/dev/esp32") else None
+if esp and any("esp32_bridge" in u for u in users(esp)):
+    # The autonomy's wheel bridge has the ESP32: share it through ROS (the bridge decides
+    # whether hand driving is allowed right now; arm and bucket always pass).
+    try:
+        import rclpy
+        from rclpy.qos import DurabilityPolicy, QoSProfile
+        from std_msgs.msg import Bool, String
+        from std_srvs.srv import Trigger
+    except ImportError as e:
+        print("NOESP32 the autonomy has the ESP32, but ROS is missing here: %s" % e, flush=True); sys.exit(2)
+    rclpy.init(); node = rclpy.create_node("rover_control_link")
+    lock = threading.Lock()
+    def say(t):
+        with lock: sys.stdout.write(t + "\n"); sys.stdout.flush()
+    latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    tx = node.create_publisher(String, "/esp32/tx", 20)
+    node.create_subscription(String, "/esp32/rx", lambda m: say(m.data), 50)
+    node.create_subscription(String, "/travel_mission/status", lambda m: say("MISSION " + m.data), latched)
+    node.create_subscription(Bool, "/esp32/paused", lambda m: say("PAUSED %d" % m.data), latched)
+    clients = {"START": node.create_client(Trigger, "/travel_mission/start"),
+               "CONTINUE": node.create_client(Trigger, "/travel_mission/continue")}
+    def read_app():
+        for line in sys.stdin:
+            line = line.strip()
+            if line in clients:
+                if clients[line].service_is_ready():
+                    clients[line].call_async(Trigger.Request()); say("NOTE %s sent to the mission" % line)
+                else:
+                    say("NOTE %s: the mission is not running" % line)
+            elif line and line != "X":                    # X = the app closing: leave the autonomy be
+                tx.publish(String(data=line))
+        tx.publish(String(data="S")); time.sleep(0.3); os._exit(0)
+    threading.Thread(target=read_app, daemon=True).start()
+    say("PORT shared esp32_bridge")
+    try:
+        rclpy.spin(node)
+    except Exception:
+        os._exit(0)
 names = {}
 for n in ("/dev/esp32", "/dev/lidar"):
     if os.path.exists(n): names[os.path.realpath(n)] = n
@@ -58,7 +104,7 @@ devs.sort(key=lambda d: names.get(d) != "/dev/esp32")       # the named ESP32 fi
 problems, s = [], None
 for d in devs:
     u = users(d)
-    if u: problems.append("%s is in use by: %s" % (d, u[0])); continue
+    if u: problems.append("%s is in use by: %s" % (d, u[0][:70])); continue
     try: c = serial.Serial(d, 115200, timeout=0.1)
     except Exception as e: problems.append("%s: %s" % (d, e)); continue
     t, buf = time.time(), b""
@@ -87,26 +133,55 @@ finally:
     except Exception: pass
 '''
 
-# Runs on the brain: subscribes to the camera Pi's two picture topics (only
-# while this app is open, so the cameras only work while watched) and passes
-# the JPEGs on as "IMG <name> <bytes>" + the bytes.
+# Runs on the brain: counts the sensor topics (STAT line every second: rates,
+# brain temperature and load) and, with argument 1, subscribes to the camera
+# Pi's two picture topics (only while watched) and passes the JPEGs on as
+# "IMG <name> <bytes>" + the bytes.
 CAM_RELAY = r'''
-import os, sys, threading
+import json, os, sys, threading, time
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CompressedImage
+from nav_msgs.msg import Odometry
+from sensor_msgs.msg import CompressedImage, Imu, LaserScan, PointCloud2
 rclpy.init()
 node = Node("rover_control_viewer")
 out, lock = sys.stdout.buffer, threading.Lock()
-def forward(name):
-    def cb(msg):
-        data = bytes(msg.data)
+from rclpy.serialization import deserialize_message
+def forward(name, max_fps):
+    last = [0.0]
+    def cb(raw):                     # raw bytes: unpacked only when sent (keeps the brain free)
+        now = time.time()
+        if now - last[0] < 1.0 / max_fps:
+            return
+        last[0] = now
+        data = bytes(deserialize_message(raw, CompressedImage).data)
         with lock:
             out.write(b"IMG %s %d\n" % (name, len(data))); out.write(data); out.flush()
     return cb
-node.create_subscription(CompressedImage, "/camera/camera/color/image_raw/compressed", forward(b"front"), qos_profile_sensor_data)
-node.create_subscription(CompressedImage, "/rear_camera/image/compressed", forward(b"rear"), qos_profile_sensor_data)
+if sys.argv[1:] == ["1"]:
+    node.create_subscription(CompressedImage, "/camera/camera/color/image_raw/compressed", forward(b"front", 8), qos_profile_sensor_data, raw=True)
+    node.create_subscription(CompressedImage, "/rear_camera/image/compressed", forward(b"rear", 5), qos_profile_sensor_data, raw=True)
+counts, t_last = {}, [time.time()]
+def count(name):
+    counts[name] = 0
+    def cb(msg):
+        counts[name] += 1
+    return cb
+for name, typ, topic in (("lidar", LaserScan, "/scan"), ("depth", PointCloud2, "/camera/obstacles"),
+                         ("gyro", Imu, "/imu/gyro"), ("wheels", Odometry, "/odom"),
+                         ("ekf", Odometry, "/odometry/filtered")):
+    node.create_subscription(typ, topic, count(name), qos_profile_sensor_data, raw=True)   # count only
+def stat():
+    now = time.time(); dt = max(1e-3, now - t_last[0]); t_last[0] = now
+    st = {k: round(v / dt, 1) for k, v in counts.items()}
+    for k in counts: counts[k] = 0
+    try: st["temp"] = int(open("/sys/class/thermal/thermal_zone0/temp").read()) / 1000
+    except Exception: pass
+    st["load"] = round(os.getloadavg()[0], 1)
+    with lock:
+        out.write(b"STAT " + json.dumps(st).encode() + b"\n"); out.flush()
+node.create_timer(1.0, stat)
 threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()   # app closed
 try:
     rclpy.spin(node)
@@ -128,7 +203,8 @@ class Link:
         code = base64.b64encode(RELAY.encode()).decode()
         cmd = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6',
                '-o', 'ServerAliveInterval=2', '-o', 'ServerAliveCountMax=3', f'{user}@{host}',
-               f'python3 -u -c "import base64;exec(base64.b64decode(\'{code}\'))"']
+               '. /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=7 && '
+               f'exec python3 -u -c "import base64;exec(base64.b64decode(\'{code}\'))"']
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE)
         p = self.p
@@ -166,14 +242,15 @@ class CamLink:
     """Second SSH link: JPEG pictures from the camera Pi, via the brain's ROS."""
     def __init__(self):
         self.p, self.lock, self.latest, self.counts, self.error = None, threading.Lock(), {}, {}, ''
+        self.stat = (0.0, {})                 # (time, rates etc.) from the brain
 
-    def start(self, user, host):
+    def start(self, user, host, cameras):
         self.stop()
         code = base64.b64encode(CAM_RELAY.encode()).decode()
         cmd = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6',
                '-o', 'ServerAliveInterval=2', '-o', 'ServerAliveCountMax=3', f'{user}@{host}',
                '. /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=7 && '
-               f'exec python3 -u -c "import base64;exec(base64.b64decode(\'{code}\'))"']
+               f'exec python3 -u -c "import base64;exec(base64.b64decode(\'{code}\'))" {int(cameras)}']
         p = self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE)
         threading.Thread(target=self.read, args=(p,), daemon=True).start()
@@ -184,6 +261,12 @@ class CamLink:
             head = p.stdout.readline()
             if not head or p is not self.p:
                 return
+            if head.startswith(b'STAT '):
+                try:
+                    self.stat = (time.time(), json.loads(head[5:]))
+                except ValueError:
+                    pass
+                continue
             part = head.split()
             if len(part) != 3 or part[0] != b'IMG':
                 continue
@@ -243,6 +326,10 @@ class App:
         self.arm = {'arm': 0.0, 'bucket': 0.0, 'on': False, 'moving': False, 'manual': False}
         self.have_j = False
         self.drive_since, self.enc_at_drive = None, None
+        self.shared = False                   # True: through the autonomy's wheel bridge
+        self.mission, self.paused = '', False
+        self.campi = (0.0, None, '')          # (time, temp C, throttled) of the camera Pi
+        threading.Thread(target=self.campi_loop, daemon=True).start()
         self.build()
         self.root.after(50, self.poll)
         self.root.after(100, self.tick)
@@ -275,6 +362,15 @@ class App:
         self.btn_cams.pack(side='right', padx=4)
         self.warn = tk.Label(r, text='', fg=WARN, bg=BG, font=('Sans', 11, 'bold'), anchor='w')
         self.warn.pack(fill='x', padx=16)
+        bar = tk.Frame(r, bg=PANEL); bar.pack(fill='x', padx=15, pady=(2, 0))
+        self.l_mission = tk.Label(bar, text='', fg=FG, bg=PANEL, font=('Sans', 15, 'bold'), anchor='w')
+        self.l_mission.pack(side='left', fill='x', expand=True, padx=10, pady=8)
+        self.mbtn = {}
+        for key, text, cmd in (('pause', 'PAUSE', self.toggle_pause), ('continue', 'CONTINUE', lambda: self.mission_cmd('CONTINUE')),
+                               ('start', 'START', lambda: self.mission_cmd('START'))):
+            b = tk.Button(bar, text=text, command=cmd, bg=KEY_OFF, fg=FG, relief='flat', font=big,
+                          activebackground=KEY_ON, padx=14, takefocus=0, state='disabled')
+            b.pack(side='right', padx=6, pady=6); self.mbtn[key] = b
 
         body = tk.Frame(r, bg=BG); body.pack(fill='both', expand=True, padx=10, pady=6)
         cams = tk.Frame(body, bg=PANEL); cams.pack(side='right', fill='y', padx=5)
@@ -318,7 +414,16 @@ class App:
         # side: STOP + key log
         tk.Button(side, text='STOP\n(Space)', command=self.stop_all, bg=BAD, fg='white', relief='flat',
                   font=('Sans', 16, 'bold'), activebackground='#ff7b72', height=3, takefocus=0).pack(fill='x', padx=10, pady=8)
-        self.log = tk.Listbox(side, bg=BG, fg=FG, font=('Monospace', 10), height=18, borderwidth=0,
+        tk.Label(side, text='ROVER STATUS', fg=DIM, bg=PANEL, font=('Sans', 10, 'bold')).pack(anchor='w', padx=10)
+        sg = tk.Frame(side, bg=PANEL); sg.pack(fill='x', padx=10, pady=(0, 8))
+        self.l_stat = {}
+        for i, (key, label) in enumerate((('brain', 'Brain Pi'), ('campi', 'Camera Pi'), ('esp', 'ESP32'),
+                                          ('lidar', 'Lidar'), ('depth', 'Depth camera'), ('front', 'Front camera'),
+                                          ('rear', 'Rear Pi camera'), ('gyro', 'Gyro'), ('ekf', 'Position (EKF)'))):
+            tk.Label(sg, text=label, fg=DIM, bg=PANEL, font=self.f_small, anchor='w').grid(row=i, column=0, sticky='w')
+            self.l_stat[key] = tk.Label(sg, text='-', fg=DIM, bg=PANEL, font=('Monospace', 10), anchor='w')
+            self.l_stat[key].grid(row=i, column=1, sticky='w', padx=(8, 0))
+        self.log = tk.Listbox(side, bg=BG, fg=FG, font=('Monospace', 10), height=7, borderwidth=0,
                               highlightthickness=0, activestyle='none', takefocus=0)
         self.log.pack(fill='both', expand=True, padx=10, pady=(0, 10))
 
@@ -349,10 +454,9 @@ class App:
         self.cams_on = not self.cams_on
         self.cfg['cameras'] = self.cams_on
         self.btn_cams.config(text='Cameras: ON' if self.cams_on else 'Cameras: OFF')
-        if self.cams_on and self.state != 'off':
-            self.cams.start(self.cfg['user'], self.cfg['host'])
+        if self.state != 'off':                    # restart the viewer (it also sends the status)
+            self.cams.start(self.cfg['user'], self.cfg['host'], self.cams_on)
         if not self.cams_on:
-            self.cams.stop()
             for name in self.cam_view:
                 self.show_blank(name, 'cameras off')
         self.root.focus_set()
@@ -439,9 +543,9 @@ class App:
     def connect(self):
         self.set_status('connecting', f"Connecting to {self.cfg['host']} ...", WARN)
         self.have_j = False
+        self.shared, self.mission, self.paused = False, '', False
         self.link.start(self.cfg['user'], self.cfg['host'])
-        if self.cams_on:
-            self.cams.start(self.cfg['user'], self.cfg['host'])
+        self.cams.start(self.cfg['user'], self.cfg['host'], self.cams_on)
         self.btn_conn.config(text='Disconnect')
 
     def disconnect(self, why):
@@ -510,8 +614,128 @@ class App:
 
     def stop_all(self):
         self.release_all(None)
-        self.send('X')
-        self.note('STOP')
+        if self.shared:                              # wheels held, the autonomy waits for RESUME
+            self.send('PAUSE'); self.note('STOP: autonomy PAUSED (press RESUME to hand back)')
+        else:
+            self.send('X'); self.note('STOP')
+
+    # ---------- the autonomy (only through the shared link) ----------
+    def hand_ok(self):
+        """Same rule as esp32_bridge: hand driving only while the autonomy is not driving."""
+        m = self.mission
+        return not self.shared or self.paused or not m or m.startswith(('DIGGING', 'DONE', 'FAILED'))
+
+    def toggle_pause(self):
+        if self.shared:
+            self.send('RESUME' if self.paused else 'PAUSE')
+            self.note('RESUME sent' if self.paused else 'PAUSE sent')
+        self.root.focus_set()
+
+    def mission_cmd(self, what):
+        if what == 'CONTINUE' and not messagebox.askokcancel(
+                'Hand back to the autonomy?', 'The rover will drive to the construction zone by itself.\n\n'
+                'Arm and bucket in the carry position? Everyone clear?'):
+            self.root.focus_set(); return
+        self.send(what); self.root.focus_set()
+
+    MISSION_TEXT = (   # status prefix -> (text, colour)
+        ('WAITING_LOCK', ('Autonomy: waiting for the arena lock-in', WARN)),
+        ('WAITING_GYRO', ('Autonomy: measuring the gyro: keep the rover still', WARN)),
+        ('WAITING_NAV2', ('Autonomy: starting the navigation ...', WARN)),
+        ('WAITING_START', ('Autonomy READY: press START', GOOD)),
+        ('LOOK_AROUND', ('Autonomy: looking around (one slow turn)', KEY_ON)),
+        ('TO_EXCAVATION', ('Autonomy: driving to the EXCAVATION zone', KEY_ON)),
+        ('DIGGING (operator', ('AT THE EXCAVATION ZONE: DIG NOW (arm, bucket, wheels are yours), then CONTINUE', WARN)),
+        ('DIGGING', ('Autonomy: digging stand-in (5 s)', KEY_ON)),
+        ('TO_CONSTRUCTION', ('Autonomy: driving to the CONSTRUCTION zone', KEY_ON)),
+        ('DONE', ('AT THE CONSTRUCTION ZONE: DUMP NOW (arm, bucket, wheels are yours)', GOOD)),
+        ('FAILED', ('Autonomy FAILED', BAD)),
+    )
+
+    def update_mission_bar(self):
+        m = self.mission
+        if self.state != 'on':
+            text, col = '', DIM
+        elif not self.shared:
+            text, col = 'Autonomy not running: you drive (the app has the ESP32 to itself)', DIM
+        elif self.paused:
+            text, col = 'PAUSED by you: wheels held, you can drive. RESUME hands back to the autonomy', BAD
+        elif not m:
+            text, col = 'Autonomy bridge running, no mission', DIM
+        else:
+            text, col = m[:90], FG
+            for prefix, (t, c) in self.MISSION_TEXT:
+                if m.startswith(prefix):
+                    text, col = (t + m[len('FAILED'):][:60] + '  (you can drive)') if prefix == 'FAILED' else t, c
+                    break
+        self.l_mission.config(text=text, fg=col)
+        on = self.state == 'on' and self.shared
+        self.mbtn['start'].config(state='normal' if on and m.startswith('WAITING_START') else 'disabled')
+        self.mbtn['continue'].config(state='normal' if on and m.startswith('DIGGING (operator') else 'disabled')
+        self.mbtn['pause'].config(state='normal' if on else 'disabled', text='RESUME' if self.paused else 'PAUSE',
+                                  bg=BAD if self.paused else KEY_OFF)
+
+    # ---------- status panel ----------
+    def campi_loop(self):
+        """Every 5 s: the camera Pi's temperature and power flags, through the brain."""
+        while True:
+            time.sleep(5)
+            if self.state != 'on':
+                continue
+            try:
+                r = subprocess.run(['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
+                                    '-o', 'HostKeyAlias=trishul-cam-pi.local', '-o', 'StrictHostKeyChecking=accept-new',
+                                    '-J', f"{self.cfg['user']}@{self.cfg['host']}", 'ubuntu@10.10.0.2',
+                                    'cat /sys/class/thermal/thermal_zone0/temp; vcgencmd get_throttled'],
+                                   capture_output=True, text=True, timeout=12)
+                lines = r.stdout.split()
+                self.campi = (time.time(), int(lines[0]) / 1000, lines[1].split('=')[-1] if len(lines) > 1 else '?')
+            except Exception:
+                pass
+
+    def update_status(self):
+        now = time.time()
+        L = self.l_stat
+        def put(key, text, col):
+            L[key].config(text=text, fg=col)
+        def rate(key, hz, good):             # green = normal, red = abnormal
+            if hz is None:
+                put(key, 'no data', BAD)
+            else:
+                put(key, f'{hz:5.1f} /s', GOOD if hz >= good else BAD)
+        if self.state != 'on':
+            for k in L:
+                put(k, '-', DIM)
+            return
+        t, st = self.cams.stat
+        fresh = now - t < 3
+        if fresh and 'temp' in st:
+            # 4 cores; the travel stack alone keeps the load at 7-9 and Nav2 still never
+            # misses its 10 Hz loop (2027-01-02): red from 10 = really falling behind
+            c, ld = st['temp'], st.get('load', 0)
+            put('brain', f"{c:4.0f} C  load {ld:.1f}", GOOD if c < 70 and ld < 10 else BAD)
+        else:
+            put('brain', 'no status from the brain', BAD)
+        t2, c2, thr = self.campi
+        if now - t2 < 15 and c2 is not None:
+            ok = thr in ('0x0', '0')
+            put('campi', f"{c2:4.0f} C  {'power OK' if ok else 'POWER/HEAT FLAG ' + thr}",
+                GOOD if c2 < 70 and ok else BAD)
+        else:
+            put('campi', 'not reachable', BAD)
+        age = now - self.last_e
+        put('esp', 'OK' + ('  (shared)' if self.shared else '') if age < 0.6 else 'NO DATA', GOOD if age < 0.6 else BAD)
+        for key, good in (('lidar', 5), ('depth', 10), ('gyro', 40)):   # normal: 7, 15, 50
+            rate(key, st.get(key) if fresh else None, good)
+        if fresh and st.get('ekf'):
+            rate('ekf', st['ekf'], 20)                     # normal: 30
+        else:
+            put('ekf', 'autonomy off' if not self.shared else 'no data', DIM if not self.shared else BAD)
+        for key in ('front', 'rear'):
+            if not self.cams_on:
+                put(key, 'not watched', DIM)
+            else:
+                rate(key, self.cam_fps[key], 5 if key == 'front' else 2)   # sent at 8 and 5 /s
 
     def arm_on(self):
         if self.state != 'on':
@@ -529,6 +753,7 @@ class App:
     # ---------- every 100 ms ----------
     def tick(self):
         self.root.after(100, self.tick)
+        self.update_mission_bar(); self.update_status()
         if self.state != 'on':
             return
         h = self.held
@@ -562,7 +787,9 @@ class App:
             self.send(f"B {max(20.0, min(160.0, a['bucket'] + bdir * 10)):.1f}")
 
         w = ''
-        if time.time() - self.last_e > 0.6:
+        if cmd != (0, 0) and not self.hand_ok():
+            w = 'The autonomy is driving: your driving keys are ignored (STOP / PAUSE to take over).'
+        elif time.time() - self.last_e > 0.6:
             w = 'No data from the ESP32 (USB cable? ESP32 powered?)'
         elif a['manual']:
             w = 'The ROVER Wi-Fi page is in charge: close it, or this app is ignored.'
@@ -633,6 +860,29 @@ class App:
             self.l_armstate.config(text=('arm: ON' if a['on'] else 'arm: off') + ('  (moving)' if a['moving'] else ''),
                                    fg=GOOD if a['on'] else DIM)
             self.btn_arm.config(text='ARM OFF' if a['on'] else 'ARM ON')
+        elif p[0] == 'MISSION':
+            text = line[8:]
+            if text != self.mission:
+                self.note('mission: ' + text[:60])
+            self.mission = text
+        elif p[0] == 'PAUSED' and len(p) == 2:
+            self.paused = p[1] == '1'
+        elif p[0] == 'NOTE':
+            self.note(line[5:][:80])
+        elif p[0] == 'PORT' and p[1] == 'shared':
+            self.shared = True
+            self.set_status('on', 'Connected through the autonomy (ESP32 shared with its wheel bridge)', GOOD)
+            self.last_e = time.time()
+            self.note('connected, sharing the ESP32 with the autonomy')
+            if self.cams_on:
+                # the pictures cost the brain ~half a core while it drives: off by
+                # default here (not saved: a solo connection still starts with them)
+                self.cams_on = False
+                self.btn_cams.config(text='Cameras: OFF')
+                self.cams.start(self.cfg['user'], self.cfg['host'], False)
+                for name in self.cam_view:
+                    self.show_blank(name, 'cameras off: press Cameras to look')
+                self.note('cameras off to spare the brain (press Cameras to look)')
         elif p[0] == 'PORT':
             self.set_status('on', f"Connected: ESP32 on {p[1]}" + (f" ({p[2]})" if p[2] != '-' else ''), GOOD)
             self.last_e = time.time()

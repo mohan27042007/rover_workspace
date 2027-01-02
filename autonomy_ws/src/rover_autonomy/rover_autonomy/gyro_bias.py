@@ -14,6 +14,8 @@ standing still (lock-in in the starting zone, the digging stop) and subtracts it
                                      Pi-sized CPU caps, 2027-01-01))
        /imu/gyro_ready              (latched Bool: true once the bias is measured)
 """
+import subprocess
+import time
 from collections import deque
 
 import numpy as np
@@ -51,7 +53,7 @@ class GyroBias(Node):
         # The accel too, averaged to accel_rate: tip_guard low-passes it anyway, and in
         # Python on a Pi 4 every message costs ~3 ms (tip_guard took 80 % of a core on
         # the raw 100 Hz). On the real rover this node runs on the camera Pi.
-        self.a_period = 1.0 / float(self.declare_parameter('accel_rate', 50.0).value)
+        self.a_period = 1.0 / float(self.declare_parameter('accel_rate', 25.0).value)
         self.a_sum = np.zeros(3)
         self.a_n = 0
         self.t_a = None
@@ -64,6 +66,16 @@ class GyroBias(Node):
         self.ready = False
         self.reported = None
         self.create_timer(5.0, self.report)
+        # The D435i's motion part (USB HID) sometimes stops on the camera Pi while depth
+        # and colour carry on ("iio_hid_sensor: Frames didn't arrive", 2027-01-02): no
+        # gyro, no /imu/gyro. Restarting the realsense node brings it back; the camera
+        # launch respawns it 3 s after it exits. 0 = off (the sim, the brain).
+        self.watchdog = float(self.declare_parameter('camera_watchdog', 0.0).value)   # s
+        self.t_raw = None                    # arrival of the last raw gyro sample
+        self.t_kick = -1e9
+        if self.watchdog > 0.0:
+            self.t_raw = time.monotonic()    # give the camera time to start
+            self.create_timer(1.0, self.check_camera)
         self.get_logger().info('measuring the gyro bias whenever the wheels stand still')
 
     def now(self):
@@ -106,7 +118,19 @@ class GyroBias(Node):
                 self.get_logger().info('gyro bias measured: %+.4f %+.4f %+.4f rad/s (ready)'
                                        % tuple(self.bias))
 
+    def check_camera(self):
+        now = time.monotonic()
+        if now - self.t_raw < self.watchdog or now - self.t_kick < 30.0:
+            return
+        self.t_kick = now
+        self.t_raw = now                     # wait for the restart before judging again
+        r = subprocess.run(['pkill', '-TERM', '-f', '^[^ ]*/realsense2_camera_node( |$)'],
+                           capture_output=True)
+        self.get_logger().error('no D435i gyro for %.0f s: restarting the realsense node (%s)'
+                                % (self.watchdog, 'sent' if r.returncode == 0 else 'not running'))
+
     def on_gyro(self, msg):
+        self.t_raw = time.monotonic()
         w = np.array([msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z])
         t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if self.still_since is not None:

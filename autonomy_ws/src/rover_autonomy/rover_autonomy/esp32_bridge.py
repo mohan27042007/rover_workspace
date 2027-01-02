@@ -5,6 +5,18 @@ esp32_bridge  -  ROS 2 <-> ESP32 serial bridge for a skid-steer rover.
 Subscribes:  /cmd_vel (geometry_msgs/Twist)  -> sends "V <left_mps> <right_mps>" to ESP32
 Publishes:   /odom (nav_msgs/Odometry) + TF odom->base_link   (only when use_encoders:=true)
 
+Sharing the ESP32 with the Rover Control app (only one program can open the USB port):
+  /esp32/rx (String)   the lines the ESP32 sends (J arm/bucket, READY, CFG; E encoders only
+                       every 5th, 10 Hz: enough for the app, /odom adds up all 50 Hz, published at 25 Hz)
+  /esp32/tx (String)   lines from the app:
+      A / B / O / K    arm and bucket: always passed on
+      P / S            driving by hand: passed on only while the autonomy is not driving
+                       (mission DIGGING / DONE / FAILED, no mission running, or paused);
+                       while hand driving, this bridge sends no wheel speeds of its own
+      PAUSE / RESUME   the app's STOP: wheels held at 0 (autonomy paused) until RESUME
+      X                passed on (ESP32 stop: wheels off, arm and bucket freeze)
+  /esp32/paused (Bool, latched)
+
 All physical constants live in config/robot.yaml and are pushed to the ESP32 at startup
 (and again whenever the ESP32 reboots), so you never need to re-flash to tune them.
 """
@@ -16,6 +28,8 @@ from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from geometry_msgs.msg import Twist, TransformStamped
 from nav_msgs.msg import Odometry
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from std_msgs.msg import Bool, String
 from tf2_ros import TransformBroadcaster
 
 try:
@@ -52,6 +66,10 @@ class Esp32Bridge(Node):
         self.cmd_timeout = float(p('cmd_timeout', 0.5))
         self.max_linear = float(p('max_linear', 0.40))
         self.max_angular = float(p('max_angular', 1.5))
+        # /odom every Nth encoder line (the ESP32 sends 50 Hz): every line is still added
+        # up, only the publishing is thinned. 25 Hz is plenty for the EKF (30 Hz) and
+        # halves the work of everything that reads /odom (brain CPU, 2027-01-02).
+        self.odom_every = max(1, int(p('odom_every', 2)))
 
         self.ticks_per_m = self.ticks_per_rev / (2.0 * math.pi * self.wheel_radius)
 
@@ -65,8 +83,21 @@ class Esp32Bridge(Node):
         # odometry state
         self.prev = None
         self.x = self.y = self.th = 0.0
+        self.acc_ds = self.acc_dth = self.acc_dt = 0.0   # since the last /odom
+        self.acc_n = 0
 
         self.create_subscription(Twist, 'cmd_vel', self.cmd_cb, 10)
+
+        # sharing with the Rover Control app (see the top of this file)
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.rx_pub = self.create_publisher(String, '/esp32/rx', 50)
+        self.paused_pub = self.create_publisher(Bool, '/esp32/paused', latched)
+        self.create_subscription(String, '/esp32/tx', self.app_cb, 20)
+        self.create_subscription(String, '/travel_mission/status', self.mission_cb, latched)
+        self.mission = ''                  # '' = no mission running
+        self.paused = False
+        self.hand_until = 0.0              # the app is driving by hand until then
+        self.paused_pub.publish(Bool(data=False))
         if self.use_encoders:
             self.odom_pub = self.create_publisher(Odometry, 'odom', 20)
             self.tf_pub = TransformBroadcaster(self) if self.publish_tf else None
@@ -126,8 +157,41 @@ class Esp32Bridge(Node):
         self.cmd_w = max(-self.max_angular, min(self.max_angular, msg.angular.z))
         self.last_cmd_time = time.monotonic()
 
+    # ------------------------------------------------------------------ the app
+    def mission_cb(self, msg):
+        self.mission = msg.data
+
+    def hand_ok(self):
+        """May the app drive the wheels now? Not while the autonomy is driving."""
+        m = self.mission
+        return self.paused or not m or m.startswith(('DIGGING', 'DONE', 'FAILED'))
+
+    def app_cb(self, msg):
+        line = msg.data.strip()
+        if not line:
+            return
+        c = line[0]
+        if line == 'PAUSE':
+            self.paused = True
+            self.paused_pub.publish(Bool(data=True))
+            self.get_logger().warn('paused by the Rover Control app (wheels held at 0)')
+            self.write('S\n')
+        elif line == 'RESUME':
+            self.paused = False
+            self.hand_until = 0.0
+            self.paused_pub.publish(Bool(data=False))
+            self.get_logger().info('resumed by the Rover Control app')
+        elif c in 'ABOKX' and (len(line) == 1 or line[1] == ' '):
+            self.write(line + '\n')
+        elif c in 'PS' and (len(line) == 1 or line[1] == ' '):
+            if self.hand_ok():
+                self.hand_until = time.monotonic() + 0.5 if c == 'P' else 0.0
+                self.write(line + '\n')
+
     def send_timer(self):
-        if time.monotonic() - self.last_cmd_time > self.cmd_timeout:
+        if time.monotonic() < self.hand_until:
+            return                         # the app is driving by hand
+        if self.paused or time.monotonic() - self.last_cmd_time > self.cmd_timeout:
             v = w = 0.0
         else:
             v, w = self.cmd_v, self.cmd_w
@@ -160,6 +224,12 @@ class Esp32Bridge(Node):
     def handle_line(self, line):
         if not line:
             return
+        if line.startswith('E '):
+            self.e_count = getattr(self, 'e_count', 0) + 1
+            if self.e_count % 5 == 0:
+                self.rx_pub.publish(String(data=line))
+        else:
+            self.rx_pub.publish(String(data=line))
         if line.startswith('READY'):
             self.get_logger().info("ESP32 (re)booted, sending config")
             self.prev = None
@@ -192,6 +262,15 @@ class Esp32Bridge(Node):
         self.x += ds * math.cos(self.th + dth / 2.0)
         self.y += ds * math.sin(self.th + dth / 2.0)
         self.th = math.atan2(math.sin(self.th + dth), math.cos(self.th + dth))
+        self.acc_ds += ds
+        self.acc_dth += dth
+        self.acc_dt += dt
+        self.acc_n += 1
+        if self.acc_n < self.odom_every:
+            return
+        ds, dth, dt = self.acc_ds, self.acc_dth, self.acc_dt
+        self.acc_ds = self.acc_dth = self.acc_dt = 0.0
+        self.acc_n = 0
 
         stamp = self.get_clock().now().to_msg()
         q = yaw_to_quat(self.th)

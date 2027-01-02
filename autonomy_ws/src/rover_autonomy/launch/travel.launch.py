@@ -88,6 +88,7 @@ def setup(context):
             output='screen',
             parameters=[cfg('arena.yaml'), sim_time,
                         {'autostart': arg('autostart').lower() == 'true',
+                         'operator_dig': arg('operator_dig').lower() == 'true',
                          # the planner's (global costmap) padding, so free_start checks
                          # the start as the planner does
                          'footprint_padding': float(yaml.safe_load(nav)['global_costmap']['global_costmap']
@@ -102,6 +103,9 @@ def generate_launch_description():
                                           "RViz 2D Pose Estimate (/initialpose)"),
         DeclareLaunchArgument('autostart', default_value='true',
                               description='false = wait for /travel_mission/start'),
+        DeclareLaunchArgument('operator_dig', default_value='false',
+                              description='true = at the excavation zone wait for the operator to dig '
+                                          'by hand (Rover Control) and press CONTINUE (travel.sh: true)'),
         DeclareLaunchArgument('mission', default_value='true',
                               description='false = everything but the mission (click goals in RViz)'),
         DeclareLaunchArgument('bringup', default_value='true',

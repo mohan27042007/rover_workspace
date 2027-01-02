@@ -222,11 +222,23 @@ on the brain Pi (our copy is `~/brain_ws`; the friend's `~/rover_ws` is not used
 ```bash
 T=~/brain_ws/src/rover_autonomy/scripts
 $T/travel.sh start start_pose:=1.0,4.0,0.0 autostart:=false   # runs on if Wi-Fi drops
-$T/travel.sh go          # "hands free": the mission starts
+$T/travel.sh go          # "hands free": the mission starts (or START in Rover Control)
 $T/travel.sh status      # last mission lines       $T/travel.sh log   # follow the log
 $T/travel.sh stop        # stops the rover and the recording
 ```
-Close the Rover Control app first (it holds the ESP32's port; `start` says so).
+Close the Rover Control app first (it holds the ESP32's port; `start` says so), then
+open it again once the travel stack runs: it then shares the ESP32 through the wheel
+bridge (`esp32_bridge`: `/esp32/rx`, `/esp32/tx`) and shows the cameras, a status panel
+(Pis, ESP32, lidar, depth camera, cameras, gyro, EKF) and a mission bar:
+- `WAITING_START`: START starts the mission (same as `travel.sh go`).
+- While the autonomy drives, the driving keys are ignored; arm and bucket always work.
+  STOP (Space) pauses it: the wheels are held at 0 and the keys drive; RESUME hands back.
+- At the excavation zone (`operator_dig:=true`, the `travel.sh` default) the mission
+  waits: DIG NOW, the wheels, arm and bucket are yours (the wheel encoders keep
+  counting, so the rover still knows where it is). CONTINUE hands back and it drives
+  to the construction zone; the dig time does not count against `run_timeout`.
+  `operator_dig:=false` is the 5 s stand-in (the sim default).
+- At the construction zone (DONE): DUMP NOW, the controls are yours.
 `start` checks the gyro (from the camera Pi) and the lidar, and restarts the lidar
 once if it hangs at start (it sometimes does). Every run records a rosbag in
 `~/travel_runs/<date_time>/` (~40 MB/min). Afterwards, against a tape measure:
@@ -244,7 +256,7 @@ Real rover facts (2027-01-01):
 - The D435i is calibrated: 0.432 m up, 23.7 deg down, 0.20 m forward, centred
   (`rover_camera/config/depth_obstacles.yaml`, from `calibrate_floor`).
 - `gyro_bias` runs on the camera Pi next to the D435i (its raw IMU in Python was
-  too much for the brain) and sends `/imu/gyro` + `/imu/accel` at 50 Hz.
+  too much for the brain) and sends `/imu/gyro` at 50 Hz + `/imu/accel` at 25 Hz.
   `travel.launch.py` starts it only in the sim (`gyro_bias:=true` to force it).
 - The rover outline, around the wheel centre: the body +-0.37 (camera end / back) x
   +-0.39 m, plus the bucket part at the back, out to -0.65 m and +-0.22 m wide (tape,

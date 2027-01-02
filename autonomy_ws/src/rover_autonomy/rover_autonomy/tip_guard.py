@@ -46,6 +46,7 @@ from geometry_msgs.msg import TwistWithCovarianceStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from rclpy.serialization import deserialize_message
 from rclpy.time import Time
 from sensor_msgs.msg import Imu, PointCloud2, PointField
 from std_msgs.msg import Bool, Float32, Header, String
@@ -97,9 +98,14 @@ class TipGuard(Node):
         self.ready_pub.publish(Bool(data=False))
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
-        # /imu/accel = the D435i accel averaged to 50 Hz by gyro_bias (cheaper than 100 Hz)
+        # /imu/accel = the D435i accel averaged to 25 Hz by gyro_bias (cheaper than 100 Hz)
         self.create_subscription(Imu, '/imu/accel', self.on_accel, qos_profile_sensor_data)
-        self.create_subscription(Imu, '/imu/gyro', self.on_gyro, qos_profile_sensor_data)
+        # the gyro (50 Hz, the EKF wants all of it) only for the stall check (1.5 s) and
+        # the turning correction: every gyro_every-th message is plenty, and a raw
+        # subscription skips unpacking the rest (Python on a Pi 4: ~3 ms a message)
+        self.gyro_every = max(1, int(p('gyro_every', 2)))
+        self.gyro_n = 0
+        self.create_subscription(Imu, '/imu/gyro', self.on_gyro_raw, qos_profile_sensor_data, raw=True)
         self.create_subscription(Odometry, '/odom', self.on_odom, 20)
         self.create_subscription(TwistWithCovarianceStamped, '/camera/ground_flow', self.on_flow, 20)
         self.odom_pub = self.create_publisher(Odometry, '/odom/checked', 20)
@@ -278,6 +284,11 @@ class TipGuard(Node):
         return math.degrees(math.acos(float(np.clip(np.dot(a, b), -1.0, 1.0))))
 
     # ---------- stall while turning ----------
+    def on_gyro_raw(self, raw):
+        self.gyro_n += 1
+        if self.gyro_n % self.gyro_every == 0:
+            self.on_gyro(deserialize_message(raw, Imu))
+
     def on_gyro(self, msg):
         if self.level is None:
             return
