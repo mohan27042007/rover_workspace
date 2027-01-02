@@ -71,8 +71,13 @@ def setup(context):
     actions += [
         Node(package='rover_autonomy', executable='tip_guard', name='tip_guard',
              output='screen', parameters=[sim_time]),
+        # camera_speed:=false: the EKF ignores the camera ground speed (wheels + gyro
+        # only). For shiny indoor floors: on the lab's white tiles it read 63 % of the
+        # real speed (light reflections, faint texture), 2027-01-02. Keep it on on sand.
         Node(package='robot_localization', executable='ekf_node', name='ekf_filter_node',
-             output='log', parameters=[cfg('ekf.yaml'), sim_time]),
+             output='log', parameters=[cfg('ekf.yaml'), sim_time] + (
+                 [] if arg('camera_speed').lower() == 'true'
+                 else [{'twist0': '/camera/ground_flow_ignored'}])),
         Node(package='rover_autonomy', executable='arena_frame', name='arena_frame',
              output='screen', parameters=frame_params),
         Node(package='rover_autonomy', executable='arena_filter', name='arena_filter',
@@ -103,6 +108,9 @@ def generate_launch_description():
                                           "RViz 2D Pose Estimate (/initialpose)"),
         DeclareLaunchArgument('autostart', default_value='true',
                               description='false = wait for /travel_mission/start'),
+        DeclareLaunchArgument('camera_speed', default_value='true',
+                              description='false = the EKF ignores the camera ground speed '
+                                          '(shiny indoor floors; keep true on sand)'),
         DeclareLaunchArgument('operator_dig', default_value='false',
                               description='true = at the excavation zone wait for the operator to dig '
                                           'by hand (Rover Control) and press CONTINUE (travel.sh: true)'),

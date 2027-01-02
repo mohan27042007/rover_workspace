@@ -239,6 +239,10 @@ bridge (`esp32_bridge`: `/esp32/rx`, `/esp32/tx`) and shows the cameras, a statu
   to the construction zone; the dig time does not count against `run_timeout`.
   `operator_dig:=false` is the 5 s stand-in (the sim default).
 - At the construction zone (DONE): DUMP NOW, the controls are yours.
+- Indoors on a shiny floor add `camera_speed:=false`: the camera ground speed read 63 %
+  of the real speed on the lab's white tiles (reflections, faint texture), and the EKF
+  trusts it 25x more than the wheels, so the rover thought it had gone 1.31 m after 2 m.
+  Off, the EKF uses wheels + gyro only. On sand (the competition) leave it on.
 `start` checks the gyro (from the camera Pi) and the lidar, and restarts the lidar
 once if it hangs at start (it sometimes does). Every run records a rosbag in
 `~/travel_runs/<date_time>/` (~40 MB/min). Afterwards, against a tape measure:
