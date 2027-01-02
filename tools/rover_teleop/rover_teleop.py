@@ -32,7 +32,7 @@ except ImportError:
 CONFIG = os.path.expanduser('~/.config/rover-teleop/settings.json')
 # Same as ARM_LOWEST in firmware/rover_esp32_final: the arm never goes below this
 # (the bucket would dig into the sand with the rover on the ground).
-ARM_LOWEST = 15
+ARM_LOWEST = 30                 # 15 -> 30 on 2027-01-02 (bucket clear of the ground)
 DEFAULTS = {'host': 'trishul-main-pc.local', 'user': 'trishul', 'speed': 35, 'turn': 50}
 
 # Runs on the brain (sent over SSH each time, so nothing is installed there).
@@ -555,7 +555,9 @@ class App:
         armdir = ('F' in h) - ('R' in h)
         if armdir and a['on']:
             self.send(f"A {max(float(ARM_LOWEST), min(90.0, a['arm'] + armdir * 8)):.1f}")
-        bdir = ('B' in h) - ('G' in h)               # scoop = lower angle
+        # checked on the rover 2027-01-02: a HIGHER servo angle dumps (the app showed G raising
+        # the angle while the bucket dumped), so G = lower angle = scoop, B = higher = dump
+        bdir = ('B' in h) - ('G' in h)
         if bdir:
             self.send(f"B {max(20.0, min(160.0, a['bucket'] + bdir * 10)):.1f}")
 

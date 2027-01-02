@@ -217,13 +217,44 @@ before the competition.
 
 On the rover, after the RC lock-in in the starting zone (centre at least 0.75 m from
 its walls), with the pose in the arena frame (origin = bottom-left corner of the PDF
-drawing, x along the 9 m side, heading in radians, 0 = facing the excavation side):
+drawing, x along the 9 m side, heading in radians, 0 = facing the excavation side),
+on the brain Pi (our copy is `~/brain_ws`; the friend's `~/rover_ws` is not used):
 ```bash
-ros2 launch rover_autonomy travel.launch.py start_pose:=1.0,4.0,0.0 autostart:=false
-ros2 service call /travel_mission/start std_srvs/srv/Trigger     # "hands free"
+T=~/brain_ws/src/rover_autonomy/scripts
+$T/travel.sh start start_pose:=1.0,4.0,0.0 autostart:=false   # runs on if Wi-Fi drops
+$T/travel.sh go          # "hands free": the mission starts
+$T/travel.sh status      # last mission lines       $T/travel.sh log   # follow the log
+$T/travel.sh stop        # stops the rover and the recording
 ```
-Status: `ros2 topic echo /travel_mission/status`. Ctrl-C stops the rover.
+Close the Rover Control app first (it holds the ESP32's port; `start` says so).
+`start` checks the gyro (from the camera Pi) and the lidar, and restarts the lidar
+once if it hangs at start (it sometimes does). Every run records a rosbag in
+`~/travel_runs/<date_time>/` (~40 MB/min). Afterwards, against a tape measure:
+```bash
+python3 $T/check_run.py ~/travel_runs/<date_time> --tape 2.0      # or --turn 90
+```
+prints what the wheels, the camera, the EKF and the gyro each think the rover did,
+and the `ticks_per_rev` / `wheel_separation` (`config/robot.yaml`) that would fix it.
 Settings: `config/arena.yaml` (zones, stopping spots, timeouts), `config/nav2_travel.yaml`.
+
+Real rover facts (2027-01-01):
+- The lidar is mounted turned round (its 0 deg faces the rover's back): `laser_yaw`
+  = pi in `urdf/rover.urdf.xacro`. `arena_filter` drops lidar points that land on
+  the rover itself (body box +-0.37 x +-0.39 m + 3 cm).
+- The D435i is calibrated: 0.432 m up, 23.7 deg down, 0.20 m forward, centred
+  (`rover_camera/config/depth_obstacles.yaml`, from `calibrate_floor`).
+- `gyro_bias` runs on the camera Pi next to the D435i (its raw IMU in Python was
+  too much for the brain) and sends `/imu/gyro` + `/imu/accel` at 50 Hz.
+  `travel.launch.py` starts it only in the sim (`gyro_bias:=true` to force it).
+- The rover outline, around the wheel centre: the body +-0.37 (camera end / back) x
+  +-0.39 m, plus the bucket part at the back, out to -0.65 m and +-0.22 m wide (tape,
+  2027-01-02: bucket 0.64 m out with the arm at 15 deg and the bucket lifted out flat;
+  bucket + servos ~0.40 m wide). Set in `config/nav2_travel.yaml` (2 footprints),
+  `travel_mission` (`rear_length`, `rear_half_width`), `arena_filter`
+  (`body_rear_length`, `body_rear_half_width`) and `rover_sim/mission_judge.py`: change
+  them together. `tip_guard` keeps the body box on purpose: it marks the ground just past
+  the wheels, where the rock or crater is (under the raised bucket when backing up);
+  `travel_mission` passes over marks under the body or the bucket when it starts a move.
 
 ## Odometry source
 

@@ -77,6 +77,10 @@ class TravelMission(BasicNavigator):
         # the rover's body around base_link (tyres included)
         self.half_len = float(p('half_length', 0.37))
         self.half_wid = float(p('half_width', 0.39))
+        # the back reaches further: the bucket, arm at its lowest (15 deg), 0.64 m from the
+        # wheel centre (tape, 2027-01-02); half_length is the camera end
+        self.rear_len = float(p('rear_length', 0.65))
+        self.rear_wid = float(p('rear_half_width', 0.22))   # bucket + its servos, ~0.40 m wide (photo)
         self.padding = float(p('footprint_padding', 0.03))   # as the costmaps (nav2_travel.yaml)
         self.dig_seconds = float(p('dig_seconds', 5.0))
         self.goal_timeout = float(p('goal_timeout', 200.0))
@@ -197,8 +201,9 @@ class TravelMission(BasicNavigator):
         info = m.info
         grid = np.asarray(m.data, dtype=np.int16).reshape(info.height, info.width)
         r = info.resolution
-        hl, hw = self.half_len + self.spot_margin, self.half_wid + self.spot_margin
-        u, v = np.meshgrid(np.arange(-hl, hl + 1e-6, r / 2), np.arange(-hw, hw + 1e-6, r / 2))
+        hf, hb = self.half_len + self.spot_margin, max(self.half_len, self.rear_len) + self.spot_margin
+        hw = self.half_wid + self.spot_margin
+        u, v = np.meshgrid(np.arange(-hb, hf + 1e-6, r / 2), np.arange(-hw, hw + 1e-6, r / 2))
         c, s_ = math.cos(yaw), math.sin(yaw)
         px, py = x + c * u - s_ * v, y + s_ * u + c * v
         i = np.floor((px - info.origin.position.x) / r).astype(int)
@@ -206,7 +211,8 @@ class TravelMission(BasicNavigator):
         if i.min() < 0 or j.min() < 0 or i.max() >= info.width or j.max() >= info.height:
             return None
         # the turning circle: the rover turns on the spot when it arrives and leaves
-        rad = math.hypot(self.half_len, self.half_wid) + self.spot_margin
+        rad = max(math.hypot(self.half_len, self.half_wid),
+                  math.hypot(self.rear_len, self.rear_wid)) + self.spot_margin
         ii = np.arange(int((x - rad - info.origin.position.x) / r), int((x + rad - info.origin.position.x) / r) + 1)
         jj = np.arange(int((y - rad - info.origin.position.y) / r), int((y + rad - info.origin.position.y) / r) + 1)
         if ii.min() < 0 or jj.min() < 0 or ii.max() >= info.width or jj.max() >= info.height:
@@ -238,7 +244,14 @@ class TravelMission(BasicNavigator):
         c, s = math.cos(yaw), math.sin(yaw)
         dx, dy = pts[:, 0] - x, pts[:, 1] - y
         u, v = c * dx + s * dy, -s * dx + c * dy
-        return not ((np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad)).any()
+        return not self.in_body(u, v, pad).any()
+
+    def in_body(self, u, v, pad):
+        """Points (rover frame: u forward, v left) inside the body + pad, or inside the
+        narrower bucket part sticking out at the back (+ pad)."""
+        body = (np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad)
+        bucket = (u < 0) & (u > -self.rear_len - pad) & (np.abs(v) < self.rear_wid + pad)
+        return body | bucket
 
     def planner_start_clear(self, x, y, yaw, pts, extra=0.0):
         """The start as the lattice planner checks it: no mark within the inscribed circle
@@ -319,12 +332,12 @@ class TravelMission(BasicNavigator):
         u = c * (pts[:, 0] - x) + s * (pts[:, 1] - y)
         v = -s * (pts[:, 0] - x) + c * (pts[:, 1] - y)
         pad = self.padding
-        in_pad = (np.abs(u) < self.half_len + pad) & (np.abs(v) < self.half_wid + pad)
+        in_pad = self.in_body(u, v, pad)
         free_pts = pts[~in_pad]
         # marks in the padding ring are a rock right at the body: they stay obstacles for
         # the unpadded body (a forward move once pushed a corner into such a rock; sim,
         # seed 9). Only marks under the body itself are passed over.
-        ring_pts = pts[in_pad & ~((np.abs(u) < self.half_len) & (np.abs(v) < self.half_wid))]
+        ring_pts = pts[in_pad & ~self.in_body(u, v, 0.0)]
 
         def clear(px, py, a):
             return self.body_clear(px, py, a, free_pts, pad) and self.body_clear(px, py, a, ring_pts, 0.0)

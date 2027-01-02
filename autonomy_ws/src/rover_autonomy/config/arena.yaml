@@ -60,7 +60,11 @@ travel_mission:
     # the berm [x, y, heading, ...]: from above (facing up the map), then from the right
     # (facing right). All >= 0.35 m inside the construction zone (0..2 x 0..1.5), so the
     # rover is in the zone even with the position drift of a whole run.
+    # With the bucket (0.65 m out at the back) the circle it sweeps is 0.69 m: a spot needs
+    # 0.94 m to the arena edge, so the low ones (0.95 from the bottom and left edges, bucket
+    # 0.30..0.58 over the berm) were added 2027-01-02; the others are skipped near the edge.
     dump_poses: [1.0, 1.1, 1.5708,  0.8, 1.1, 1.5708,  1.2, 1.1, 1.5708,
+                 0.95, 0.95, 1.5708,  1.1, 0.95, 1.5708,
                  1.65, 0.8, 0.0,  1.65, 1.0, 0.0,  1.65, 0.6, 0.0]
     # Every spot is checked against the rover's own costmap (what its sensors found so
     # far): the circle it sweeps turning on the spot + spot_margin must be clear, else

@@ -49,8 +49,10 @@ ZONES = {
 }
 
 # This rover (tape-measured 2026-12-29): 0.74 x 0.78 m with tyres -> half-diagonal 0.54.
+# The bucket sticks out at the back: 0.65 m from the centre, 0.40 m wide (2027-01-02), so
+# the farthest point from the centre (what a turn on the spot sweeps) is 0.69 m.
 ROVER_HALF_WIDTH = 0.39
-ROVER_RADIUS = 0.54
+ROVER_RADIUS = max(math.hypot(0.37, 0.39), math.hypot(0.65, 0.22))
 
 
 @dataclass
@@ -201,7 +203,8 @@ def random_layout(seed, n_rocks=(4, 7), n_craters=(3, 5), tries=2000):
     raise RuntimeError(f'no drivable layout found for seed {seed}')
 
 
-WALL_CLEAR = 0.75     # the operator RCs the rover this far from the walls before lock-in
+WALL_CLEAR = 0.90     # the operator RCs the rover this far from the walls before lock-in
+                      # (bucket 0.69 + the 0.10 edge no-go + 0.10: it can turn on the spot)
 
 
 def random_start(seed):

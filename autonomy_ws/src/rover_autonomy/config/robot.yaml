@@ -8,7 +8,7 @@ esp32_bridge:
     # Measured track (wheel centre to centre) is 0.67 m (2026-12-29). Starting value only:
     # skid steer turns as if the track were wider, so this goes UP after the spin test.
     wheel_separation: 0.67
-    wheel_radius: 0.075            # metres (wheel diameter 15 cm, measured 2026-12-29)
+    wheel_radius: 0.0734           # metres: 15 cm wheel rolls smaller under load; average of two 2 m floor-tape drives 2027-01-02 (0.0739, 0.0729)
     # NOT MEASURED YET on this rover (friend's prototype value). Odometry distance is wrong
     # until it is: drive a measured straight distance and count the rear encoder ticks.
     ticks_per_rev: 1320.0          # encoder ticks per WHEEL revolution (counting A-channel edges)

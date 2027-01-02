@@ -13,7 +13,7 @@
 
   TWO WAYS TO CONTROL IT
   1. Laptop or phone browser (manual): join Wi-Fi "ROVER", open
-     http://192.168.4.1, press ARM ON (the arm goes to its lowest safe angle, 15).
+     http://192.168.4.1, press ARM ON (the arm goes to its lowest safe angle, 30).
      Hold a button (or its key) to move, let go = it stops.
        W A S D or arrows = drive       F = arm up      R = arm down
        G = scoop                        B = dump        SPACE = stop everything
@@ -24,9 +24,9 @@
        P <left_pwm> <right_pwm>   raw PWM -255..255 (testing)
        C <ticks_per_m> <max_mps> <pwm_min> <kp> <ki> <closed_loop>
        S                          stop the wheels
-       O                          ARM ON: the arm goes to ARM_LOWEST (15)
+       O                          ARM ON: the arm goes to ARM_LOWEST (30)
        K                          ARM OFF: glides to ARM_LOWEST, then the shoulders go limp
-       A <deg>                    arm to ARM_LOWEST (15) .. 90 (up)
+       A <deg>                    arm to ARM_LOWEST (30) .. 90 (up)
        B <deg>                    bucket servo to 20..160 (lower = scoop)
        X                          STOP: wheels off, arm and bucket freeze
      It sends:
@@ -72,7 +72,8 @@ const unsigned long RIGHT_START_DELAY = 700;  // ms after the left, so both
 // Lowest arm angle anything may command (ARM ON, ARM OFF, R, "A <deg>"). Below it
 // the bucket digs into the sand with the rover on the ground and stalls the 60 kg
 // shoulder servos (0 = fully back was only safe with the rover lifted). 2027-01-01.
-const float ARM_LOWEST = 15;
+// 15 -> 30 on 2027-01-02: at 30 the bucket is safely clear of the ground (rover landed).
+const float ARM_LOWEST = 30;
 const float ARM_SPEED = 30;         // top speed, degrees/second
 const float ARM_SMOOTH = 120;       // lower = gentler start and stop
 

@@ -35,8 +35,12 @@ class ArenaFilter(Node):
         # real lidar, 2027-01-01) would mark the rover's own cells as obstacles
         self.body_x = float(self.declare_parameter('body_half_length', 0.37).value)
         self.body_y = float(self.declare_parameter('body_half_width', 0.39).value)
+        self.body_rear = float(self.declare_parameter('body_rear_length', 0.65).value)  # bucket end
+        self.body_rear_y = float(self.declare_parameter('body_rear_half_width', 0.22).value)
         self.body_x += float(self.declare_parameter('self_margin', 0.03).value)
+        self.body_rear += float(self.get_parameter('self_margin').value)
         self.body_y += float(self.get_parameter('self_margin').value)
+        self.body_rear_y += float(self.get_parameter('self_margin').value)
         self.self_removed = 0
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -79,7 +83,8 @@ class ArenaFilter(Node):
         if body is not None:
             c, s, tx, ty = body
             bx, by = tx + c * lx - s * ly, ty + s * lx + c * ly
-            own = ok & (np.abs(bx) < self.body_x) & (np.abs(by) < self.body_y)
+            own = ok & (((np.abs(bx) < self.body_x) & (np.abs(by) < self.body_y)) |
+                    ((bx < 0) & (bx > -self.body_rear) & (np.abs(by) < self.body_rear_y)))
             self.self_removed += int(own.sum())
             r[own] = np.inf
             ok &= ~own

@@ -26,6 +26,7 @@ from tf2_ros import Buffer, TransformListener
 from rover_sim import arena_spec as A
 
 HALF_LEN, HALF_WID = 0.37, 0.39                    # body incl. tyres, around base_link
+REAR_LEN, REAR_WID = 0.65, 0.22                     # the bucket part at the back (arm 15 deg, bucket out flat)
 WHEELS = [(0.29, 0.335), (0.29, -0.335), (-0.29, 0.335), (-0.29, -0.335)]
 WHEEL_IN = 0.05                                    # wheel centre this far inside = in it
 REARM = 4.0                                        # s apart before a contact counts again
@@ -103,9 +104,9 @@ class MissionJudge(Node):
         for i, r in enumerate(self.rocks):
             dx, dy = r['x'] - x, r['y'] - y
             lx, ly = c * dx + s * dy, -s * dx + c * dy           # rock centre, rover frame
-            qx = max(abs(lx) - HALF_LEN, 0.0)
-            qy = max(abs(ly) - HALF_WID, 0.0)
-            self.hits += self.contact(('rock', i), math.hypot(qx, qy) < r['d'] / 2,
+            gap = min(math.hypot(max(abs(lx) - HALF_LEN, 0.0), max(abs(ly) - HALF_WID, 0.0)),
+                      math.hypot(max(lx, -REAR_LEN - lx, 0.0), max(abs(ly) - REAR_WID, 0.0)))
+            self.hits += self.contact(('rock', i), gap < r['d'] / 2,
                                       f'ROCK HIT at ({r["x"]:.2f}, {r["y"]:.2f})')
         wheels = [(x + c * wx - s * wy, y + s * wx + c * wy) for wx, wy in WHEELS]
         for i, cr in enumerate(self.craters):
@@ -114,7 +115,8 @@ class MissionJudge(Node):
             self.crossed += self.contact(('crater', i), inside,
                                          f'CRATER ENTERED at ({cr["x"]:.2f}, {cr["y"]:.2f})')
         corners = [(x + c * hx - s * hy, y + s * hx + c * hy)
-                   for hx in (HALF_LEN, -HALF_LEN) for hy in (HALF_WID, -HALF_WID)]
+                   for hx, hw in ((HALF_LEN, HALF_WID), (-HALF_LEN, HALF_WID), (-REAR_LEN, REAR_WID))
+                   for hy in (hw, -hw)]
         out = any(not (0 <= cx <= A.LENGTH and 0 <= cy <= A.WIDTH) for cx, cy in corners)
         self.edges += self.contact('edge', out, f'ARENA EDGE crossed near ({x:.2f}, {y:.2f})')
         if self.t_exc is None and A.inside(A.ZONES['excavation'], x, y):
